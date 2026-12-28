@@ -582,12 +582,12 @@
   }));
 
   // ----- Khởi động -----
-  const showLogin = (message = "") => { $("#app").hidden = true; $("#login").hidden = false; $("#login-error").textContent = message; };
+  const showLogin = (message = "") => { $("#loading").hidden = true; $("#app").hidden = true; $("#login").hidden = false; $("#login-error").textContent = message; };
   resetQuick();
   resetSpend();
   guard(async () => {
     if (Store.demo) {
-      $("#app").hidden = false; $("#demo-banner").hidden = false; $("#btn-logout").hidden = true;
+      $("#app").hidden = false; $("#demo-banner").hidden = false; $("#btn-logout").hidden = true; $("#loading").hidden = true;
       return reload();
     }
     $("#btn-login").onclick = guard(() => Store.login());
@@ -605,8 +605,15 @@
       if (!owner) return showLogin("Chưa xác nhận được quyền truy cập. Hãy tải lại trang, hoặc đăng nhập đúng tài khoản GitHub.");
       userName = user.name ?? "";
       $("#user-name").textContent = userName;
+      // Mạng yếu hoặc database vừa "ngủ dậy" có thể lỗi lần đầu: tự thử lại một lần.
+      await reload().catch(() => new Promise((done) => setTimeout(done, 1000)).then(reload));
+      $("#loading").hidden = true;
       $("#app").hidden = false;
-      await reload();
-    } catch (e) { showLogin(e.message); }
+    } catch (e) {
+      // Lỗi tải không phải là mất đăng nhập: ở lại màn hình chờ và cho thử lại.
+      $("#loading-text").textContent = `Không tải được dữ liệu. ${e.message || ""}`;
+      $("#btn-retry").hidden = false;
+      $("#btn-retry").onclick = () => location.reload();
+    }
   })();
 })();
