@@ -50,6 +50,7 @@
       <div id="class-head" class="class-head" hidden>
         <a href="#day-hoc" class="btn ghost">‹ Tất cả lớp</a>
         <div class="info"><h1 id="class-name"></h1><span id="class-info" class="muted"></span></div>
+        <button id="btn-report" class="btn primary">Phiếu gửi phụ huynh</button>
         <button id="btn-setup" class="btn">Cài đặt lớp</button>
       </div>
 
@@ -88,6 +89,7 @@
           <form id="form-quick" class="quick">
             <label>Ngày dạy<input name="date" type="date" required></label>
             <label class="grow">Nội dung dạy (không bắt buộc)<input name="note" maxlength="200" placeholder="Ví dụ: Ôn phương trình bậc hai"></label>
+            <label class="grow">Ảnh minh chứng (không bắt buộc)<input name="photos" type="file" accept="image/*" multiple></label>
             <button class="btn primary">Ghi buổi</button>
           </form>
         </section>
@@ -137,6 +139,11 @@
       <label>Nội dung dạy<input name="note" maxlength="200"></label>
       <label>Phụ cấp (+) hoặc khấu trừ (−), VND<input name="extra" type="number" step="1000" min="-100000000" max="100000000"></label>
       <label class="check"><input name="paid" type="checkbox"> Đã nhận tiền</label>
+      <div class="photos-field">
+        <span class="field-title">Ảnh minh chứng (tối đa 4, lưu ngay khi chọn)</span>
+        <div id="photos" class="thumbs"></div>
+        <label class="btn tiny file-btn">+ Thêm ảnh<input id="photo-add" type="file" accept="image/*" multiple></label>
+      </div>
       <p class="preview">Thành tiền: <strong id="preview"></strong></p>
       <menu>
         <button type="button" class="btn danger" data-delete>Xóa</button>
@@ -178,11 +185,31 @@
     </form>
   </dialog>
 
+  <section id="report" hidden>
+    <div class="report-tools">
+      <button id="report-close" class="btn ghost">‹ Quay lại</button>
+      <label class="check"><input id="report-fee" type="checkbox" checked> Hiện học phí</label>
+      <label class="check"><input id="report-photos" type="checkbox" checked> Hiện ảnh</label>
+      <span class="spacer"></span>
+      <button id="report-print" class="btn primary">In / Lưu PDF</button>
+      <label class="wide">Lời nhắn cho phụ huynh (không bắt buộc)<textarea id="report-message" rows="2" maxlength="600"></textarea></label>
+    </div>
+    <article id="report-sheet" class="sheet"></article>
+  </section>
+
+  <dialog id="dlg-photo">
+    <form method="dialog">
+      <img id="photo-full" alt="Ảnh minh chứng">
+      <menu><span class="spacer"></span><button class="btn primary">Đóng</button></menu>
+    </form>
+  </dialog>
+
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="vendor/neon.js"></script>
   <script src="config.js"></script>
   <script src="calc.js"></script>
+  <script src="photo.js"></script>
   <script src="store.js"></script>
   <script src="app.js"></script>
 </body>

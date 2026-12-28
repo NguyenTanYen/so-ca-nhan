@@ -9,7 +9,7 @@
   const sum = (list, key) => list.reduce((t, x) => t + Number(x[key]), 0);
   const hours = (min) => (min / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
-  let students = [], sessions = [], expenses = [], month = ym(new Date()), ticket = 0;
+  let students = [], sessions = [], expenses = [], photoIndex = [], userName = "", month = ym(new Date()), ticket = 0;
   const student = (id) => students.find((s) => s.id === id);
 
   function toast(message) {
@@ -34,8 +34,9 @@
     const mine = ++ticket; // bỏ kết quả cũ khi đổi tháng liên tục
     const range = [`${month}-01`, `${shiftMonth(month, 1)}-01`];
     const [st, ss, ex] = await Promise.all([Store.students(), Store.sessions(...range), Store.expenses(...range)]);
+    const pi = await Store.photoIndex(ss.map((s) => s.id));
     if (mine !== ticket) return;
-    students = st; sessions = ss; expenses = ex;
+    students = st; sessions = ss; expenses = ex; photoIndex = pi;
     render();
   }
 
@@ -128,9 +129,10 @@
     $("#btn-collect").textContent = `Đã thu đủ ${vnd.format(due)}`;
     $("#sessions").innerHTML = list.length ? `<ul class="list">${list.map((s) => {
       const d = new Date(`${s.date}T00:00:00`);
+      const shots = photoIndex.filter((p) => p.session_id === s.id).length;
       return `<li class="item">
         <div class="day">${d.getDate()}<small>${d.getDay() ? "T" + (d.getDay() + 1) : "CN"}</small></div>
-        <div class="info">${s.note ? esc(s.note) : '<span class="muted">Không ghi nội dung</span>'}</div>
+        <div class="info">${s.note ? esc(s.note) : '<span class="muted">Không ghi nội dung</span>'}${shots ? `<small>${shots} ảnh minh chứng</small>` : ""}</div>
         <button class="badge ${s.paid ? "ok" : ""}" data-paid="${esc(s.id)}" title="Bấm để đổi trạng thái">${s.paid ? "Đã nhận" : "Chưa nhận"}</button>
         <span class="money">${vnd.format(s.amount)}</span>
         <button class="btn tiny ghost" data-edit-session="${esc(s.id)}">Sửa</button>
@@ -169,9 +171,106 @@
     for (const k of ["id", "date", "minutes", "note", "extra"]) f[k].value = s[k];
     f.paid.checked = s.paid;
     preview();
+    $("#photos").innerHTML = "";
     $("#dlg-session").showModal();
+    guard(showPhotos)();
   }
   fSession.addEventListener("input", preview);
+
+  // ----- Ảnh minh chứng -----
+  const MAX_PHOTOS = 4;
+  async function showPhotos() {
+    const id = editing.id;
+    const list = await Store.photos([id]);
+    if (editing.id !== id) return;
+    $("#photos").innerHTML = list.map((p) => `
+      <figure>
+        <button type="button" data-view-photo><img src="${esc(p.data)}" alt="Ảnh minh chứng"></button>
+        <button type="button" class="remove" data-remove-photo="${esc(p.id)}" aria-label="Xóa ảnh">×</button>
+      </figure>`).join("") || '<span class="muted">Chưa có ảnh.</span>';
+  }
+  async function addPhotos(sessionId, files) {
+    const room = MAX_PHOTOS - (await Store.photoIndex([sessionId])).length;
+    for (const file of [...files].slice(0, Math.max(room, 0)))
+      await Store.save("session_photos", { session_id: sessionId, data: await Photo.compress(file) });
+    if (files.length > room) toast(`Mỗi buổi tối đa ${MAX_PHOTOS} ảnh.`);
+  }
+  $("#photo-add").onchange = guard(async (e) => {
+    const input = e.target;
+    if (!input.files.length) return;
+    input.disabled = true;
+    try { await addPhotos(editing.id, input.files); await showPhotos(); await reload(); }
+    finally { input.value = ""; input.disabled = false; }
+  });
+  $("#photos").addEventListener("click", guard(async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.removePhoto) {
+      if (!(await ask("Xóa ảnh này? Không thể hoàn tác."))) return;
+      await Store.remove("session_photos", b.dataset.removePhoto);
+      await showPhotos(); await reload();
+    } else {
+      $("#photo-full").src = b.querySelector("img").src;
+      $("#dlg-photo").showModal();
+    }
+  }));
+
+  // ----- Phiếu buổi dạy gửi phụ huynh -----
+  let report = null, pageTitle = document.title;
+  function drawReport() {
+    const { cls, list, shots } = report;
+    const fee = $("#report-fee").checked, withPhotos = $("#report-photos").checked;
+    const message = $("#report-message").value.trim();
+    const [y, m] = report.month.split("-");
+    const total = sum(list, "amount"), due = sum(list.filter((s) => !s.paid), "amount");
+    $("#report-sheet").innerHTML = `
+      <header>
+        <h1>Phiếu theo dõi buổi học</h1>
+        <p>Tháng ${m}/${y}</p>
+      </header>
+      <dl>
+        <div><dt>Lớp</dt><dd>${esc(cls.name)}</dd></div>
+        ${userName ? `<div><dt>Giáo viên</dt><dd>${esc(userName)}</dd></div>` : ""}
+        <div><dt>Số buổi</dt><dd>${list.length}</dd></div>
+      </dl>
+      <table>
+        <thead><tr><th>Ngày học</th><th>Nội dung</th>${fee ? '<th class="num">Học phí</th>' : ""}</tr></thead>
+        ${list.map((s) => {
+          const images = withPhotos ? shots.filter((p) => p.session_id === s.id) : [];
+          return `<tbody>
+            <tr><td>${new Date(`${s.date}T00:00:00`).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" })}<small>${s.minutes} phút</small></td>
+              <td>${esc(s.note) || "—"}</td>${fee ? `<td class="num">${vnd.format(s.amount)}</td>` : ""}</tr>
+            ${images.length ? `<tr><td></td><td colspan="${fee ? 2 : 1}" class="proof">${images.map((p) => `<img src="${esc(p.data)}" alt="Ảnh buổi học">`).join("")}</td></tr>` : ""}
+          </tbody>`;
+        }).join("")}
+      </table>
+      ${fee ? `<div class="totals"><p>Tổng học phí: <b>${vnd.format(total)}</b></p><p>Đã đóng: <b>${vnd.format(total - due)}</b></p><p>Còn lại: <b>${vnd.format(due)}</b></p></div>` : ""}
+      ${message ? `<p class="message">${esc(message)}</p>` : ""}`;
+  }
+  async function openReport() {
+    const cls = student(currentId());
+    const list = [...sessionsOf(cls.id)].reverse();
+    if (!list.length) return toast("Tháng này lớp chưa có buổi nào.");
+    const shots = await Store.photos(list.map((s) => s.id));
+    report = { cls, list, shots, month };
+    $("#report-message").value = "";
+    drawReport();
+    document.title = `Phiếu buổi học ${cls.name} ${month}`; // tên file PDF gợi ý
+    $("#app").hidden = true;
+    $("#report").hidden = false;
+    window.scrollTo(0, 0);
+  }
+  const closeReport = () => {
+    if ($("#report").hidden) return;
+    document.title = pageTitle;
+    $("#report").hidden = true;
+    $("#app").hidden = false;
+  };
+  $("#btn-report").onclick = guard(openReport);
+  $("#report-close").onclick = closeReport;
+  $("#report-print").onclick = () => window.print();
+  for (const sel of ["#report-fee", "#report-photos", "#report-message"]) $(sel).addEventListener("input", drawReport);
+  window.addEventListener("hashchange", closeReport);
 
   // ----- Ghi nhanh một buổi trong lớp đang mở -----
   const fQuick = $("#form-quick");
@@ -189,14 +288,18 @@
       const inMonth = await Store.sessions(date, `${shiftMonth(date.slice(0, 7), 1)}-01`);
       if (inMonth.some((s) => s.student_id === cls.id && s.date === date) &&
           !(await ask("Lớp này đã có buổi trong ngày đó. Vẫn ghi thêm?"))) return;
-      await Store.save("sessions", {
+      const sessionId = await Store.save("sessions", {
         student_id: cls.id, date, minutes: cls.minutes, mode: cls.mode, rate: Number(cls.rate),
         extra: 0, note: fQuick.elements.note.value.trim(), paid: false,
       });
+      const files = [...fQuick.elements.photos.files];
+      fQuick.elements.note.value = fQuick.elements.photos.value = "";
+      let photoError = "";
+      try { await addPhotos(sessionId, files); }
+      catch (err) { photoError = err.message; } // buổi dạy đã lưu, chỉ ảnh bị lỗi
       month = date.slice(0, 7);
       await reload();
-      fQuick.elements.note.value = "";
-      toast("Đã ghi buổi dạy");
+      toast(photoError ? `Đã ghi buổi, nhưng chưa lưu được ảnh: ${photoError}` : "Đã ghi buổi dạy");
     } finally { button.disabled = false; }
   }));
 
@@ -364,7 +467,8 @@
         await Store.logout();
         return showLogin("Tài khoản GitHub này không có quyền truy cập.");
       }
-      $("#user-name").textContent = user.name ?? "";
+      userName = user.name ?? "";
+      $("#user-name").textContent = userName;
       $("#app").hidden = false;
       await reload();
     } catch (e) { showLogin(e.message); }

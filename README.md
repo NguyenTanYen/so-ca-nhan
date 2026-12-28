@@ -9,6 +9,8 @@ Mở `index.html`. Khi `config.js` còn trống, web chạy chế độ xem th�
 1. Thêm lớp: tên lớp và tiền 1 buổi.
 2. Bấm vào lớp, chọn ngày, ghi nội dung (không bắt buộc), bấm “Ghi buổi”.
 3. Khi nhận tiền, bấm “Đã thu đủ”.
+   Ảnh minh chứng: chọn khi ghi buổi hoặc bấm “Sửa” ở buổi đã ghi (tối đa 4 ảnh, tự nén).
+   Gửi phụ huynh: mở lớp, bấm “Phiếu gửi phụ huynh”, rồi “In / Lưu PDF”.
 4. Tab **Chi tiêu**: nhập ngày, giờ, số tiền, nội dung và hình thức trả.
 
 ## Đưa lên mạng
@@ -29,4 +31,5 @@ Mở `index.html`. Khi `config.js` còn trống, web chạy chế độ xem th�
 
 ## Lưu ý
 - Trang và mã nguồn là công khai; dữ liệu được RLS bảo vệ.
-- Nên xuất CSV định kỳ để sao lưu.
+- Nên xuất CSV định kỳ để sao lưu (CSV không chứa ảnh).
+- Nếu database đã tạo từ trước, chỉ chạy phần `session_photos` ở cuối `database.sql`.

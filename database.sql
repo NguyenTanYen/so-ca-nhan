@@ -72,3 +72,17 @@ create policy owner_only on public.students for all to authenticated
   using (public.is_owner()) with check (public.is_owner());
 create policy owner_only on public.sessions for all to authenticated
   using (public.is_owner()) with check (public.is_owner());
+
+-- Ảnh minh chứng của buổi dạy (ảnh đã nén, lưu dạng data URL). Xóa buổi thì ảnh bị xóa theo.
+create table public.session_photos (
+  id         uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  data       text not null check (data like 'data:image/jpeg;base64,%' and length(data) <= 400000),
+  created_at timestamptz not null default now()
+);
+create index session_photos_session_idx on public.session_photos (session_id);
+alter table public.session_photos enable row level security;
+revoke all on public.session_photos from anonymous;
+grant select, insert, update, delete on public.session_photos to authenticated;
+create policy owner_only on public.session_photos for all to authenticated
+  using (public.is_owner()) with check (public.is_owner());

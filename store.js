@@ -6,7 +6,7 @@
 
   function demoStore() {
     const KEY = "tutor-pay-demo";
-    let memory = { students: [], sessions: [], expenses: [] };
+    let memory = { students: [], sessions: [], expenses: [], session_photos: [] };
     try { memory = { ...memory, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
     const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch {} };
     const withAmount = (s) => ({ ...s, amount: Calc.amount(s) });
@@ -21,16 +21,21 @@
       async save(table, row) {
         const list = memory[table];
         const i = list.findIndex((x) => x.id === row.id);
+        const id = i >= 0 ? row.id : crypto.randomUUID();
         if (i >= 0) list[i] = { ...list[i], ...row };
-        else list.push({ ...row, id: crypto.randomUUID() });
+        else list.push({ ...row, id });
         persist();
+        return id;
       },
       async remove(table, id) {
         if (table === "students" && memory.sessions.some((s) => s.student_id === id))
           throw new Error("Lớp đã có buổi dạy. Hãy bỏ chọn “Lớp đang dạy” thay vì xóa.");
         memory[table] = memory[table].filter((x) => x.id !== id);
+        if (table === "sessions") memory.session_photos = memory.session_photos.filter((p) => p.session_id !== id);
         persist();
       },
+      async photoIndex(ids) { return memory.session_photos.filter((p) => ids.includes(p.session_id)).map(({ id, session_id }) => ({ id, session_id })); },
+      async photos(ids) { return memory.session_photos.filter((p) => ids.includes(p.session_id)); },
       async setPaid(ids, paid) {
         memory.sessions.forEach((s) => { if (ids.includes(s.id)) s.paid = paid; });
         persist();
@@ -63,7 +68,15 @@
           .order("date", { ascending: false }).order("time", { ascending: false }));
       },
       async save(table, { id, ...row }) {
-        check(id ? await db.from(table).update(row).eq("id", id) : await db.from(table).insert(row));
+        if (!id) return check(await db.from(table).insert(row).select("id").single()).id;
+        check(await db.from(table).update(row).eq("id", id));
+        return id;
+      },
+      async photoIndex(ids) {
+        return ids.length ? check(await db.from("session_photos").select("id,session_id").in("session_id", ids)) : [];
+      },
+      async photos(ids) {
+        return ids.length ? check(await db.from("session_photos").select("id,session_id,data").in("session_id", ids).order("created_at")) : [];
       },
       async remove(table, id) { check(await db.from(table).delete().eq("id", id)); },
       async setPaid(ids, paid) { check(await db.from("sessions").update({ paid }).in("id", ids)); },
