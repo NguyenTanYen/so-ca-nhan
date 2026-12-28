@@ -59,14 +59,15 @@
     const list = cls ? sessionsOf(cls.id) : sessions;
     const unpaid = list.filter((s) => !s.paid);
     const stat = (label, value, css = "") => `<div class="card stat ${css}"><span>${label}</span><b>${value}</b></div>`;
-    const thisMonth = list.filter((s) => s.paid && s.paid_at && ym(new Date(s.paid_at)) === ym(new Date()));
+    // Lần nhận lương gần nhất: tất cả buổi cùng mốc paid_at mới nhất.
+    const lastKey = list.reduce((k, s) => (s.paid && s.paid_at > k ? s.paid_at : k), "");
+    const last = list.filter((s) => s.paid && lastKey && s.paid_at === lastKey);
+    const span = unpaid.length ? spanText(unpaid.map((s) => s.date)) : "—";
     $("#stats").innerHTML =
       stat(cls ? "Lương đợt này" : "Còn phải thu", vnd.format(sum(unpaid, "amount")), "main") +
-      stat("Số buổi chưa nhận", unpaid.length) +
-      (cls ? stat("Đợt tính từ", unpaid.length ? dayText(unpaid[unpaid.length - 1].date) : "—")
-        : stat("Đã nhận tháng này", vnd.format(sum(thisMonth, "amount")))) +
-      (cls ? stat("Tổng đã nhận", vnd.format(sum(list.filter((s) => s.paid), "amount")))
-        : stat("Lớp đang dạy", students.filter((c) => c.active).length));
+      stat("Số buổi đợt này", unpaid.length) +
+      stat("Đợt này (từ – đến)", span) +
+      stat(lastKey ? `Nhận gần nhất ${new Date(lastKey).toLocaleDateString("vi-VN")}` : "Nhận gần nhất", lastKey ? vnd.format(sum(last, "amount")) : "—");
     $("#overview").hidden = !!cls;
     $("#btn-student").hidden = !!cls;
     $("#detail").hidden = $("#class-head").hidden = !cls;
@@ -116,7 +117,7 @@
         <h2>${esc(c.name)}</h2>
         <span class="muted">${vnd.format(c.rate)} / ${c.mode === "hour" ? "giờ" : "buổi"}${c.subject ? " · " + esc(c.subject) : ""}</span>
         <strong class="big">${vnd.format(sum(unpaid, "amount"))}</strong>
-        <span class="foot"><span>${unpaid.length} buổi trong đợt này</span>
+        <span class="foot"><span>${unpaid.length} buổi${unpaid.length ? " · " + spanText(unpaid.map((s) => s.date)) : " trong đợt mới"}</span>
           ${!c.active ? '<span class="muted">Đã nghỉ</span>' : unpaid.length ? '<span class="badge">Chưa nhận</span>' : list.length ? '<span class="badge ok">Đã nhận đủ</span>' : ""}</span>
       </a>`;
     }).join("");
@@ -148,6 +149,12 @@
   const dayText = (date) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
   const fullDate = (date) => toDate(date).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
   const rangeText = (items) => `${dayText(items[items.length - 1].date)} – ${dayText(items[0].date)}`; // items: mới nhất trước
+
+  const spanText = (dates) => {
+    const sorted = [...dates].sort();
+    const from = dayText(sorted[0]), to = dayText(sorted[sorted.length - 1]);
+    return from === to ? from : `${from} – ${to}`;
+  };
 
   // Mỗi lần bấm nhận lương là một đợt (các buổi có cùng paid_at).
   function cyclesOf(list) {
@@ -424,9 +431,9 @@
     const id = currentId();
     const data = id ? sessionsOf(id) : sessions;
     if (!data.length) return toast("Chưa có dữ liệu.");
-    const rows = [["Ngày", "Lớp", "Số phút", "Cách tính", "Đơn giá", "Phụ cấp/khấu trừ", "Thành tiền", "Trạng thái", "Nội dung dạy"],
+    const rows = [["Ngày", "Lớp", "Số phút", "Cách tính", "Đơn giá", "Phụ cấp/khấu trừ", "Thành tiền", "Trạng thái", "Ngày nhận lương", "Nội dung dạy"],
       ...[...data].reverse().map((s) => [s.date, student(s.student_id)?.name, s.minutes, s.mode === "hour" ? "Theo giờ" : "Theo buổi",
-        Number(s.rate), Number(s.extra), Number(s.amount), s.paid ? "Đã nhận" : "Chưa nhận", s.note])];
+        Number(s.rate), Number(s.extra), Number(s.amount), s.paid ? "Đã nhận" : "Chưa nhận", s.paid_at ? new Date(s.paid_at).toLocaleDateString("vi-VN") : "", s.note])];
     download(`luong-gia-su-${today()}.csv`, rows);
   }
 
