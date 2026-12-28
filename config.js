@@ -1,7 +1,7 @@
-// Điền 2 giá trị lấy từ Supabase (Project Settings > API Keys / Data API).
-// Publishable key (hoặc anon key) được phép công khai: dữ liệu được bảo vệ bằng RLS.
-// TUYỆT ĐỐI không dán secret key / service_role key vào đây.
+// Điền 2 địa chỉ lấy trong Neon Console (mục Auth và Data API).
+// Hai địa chỉ này được phép công khai: dữ liệu được bảo vệ bằng Row Level Security.
+// TUYỆT ĐỐI không dán chuỗi kết nối postgresql://... (có mật khẩu) vào đây.
 window.APP_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_KEY: "",
+  NEON_AUTH_URL: "https://ep-withered-breeze-bs98zqt2.neonauth.c-7.ap-southeast-1.aws.neon.tech/neondb/auth",
+  NEON_DATA_API_URL: "https://ep-withered-breeze-bs98zqt2.apirest.c-7.ap-southeast-1.aws.neon.tech/neondb/rest/v1",
 };

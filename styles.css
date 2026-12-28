@@ -124,3 +124,13 @@ summary { cursor:pointer; color:var(--primary); font-weight:600; font-size:.88re
   dialog { width:100vw; max-width:100vw; margin:auto 0 0; border-radius:18px 18px 0 0; max-height:92dvh; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
   #toast { bottom:calc(92px + env(safe-area-inset-bottom)); width:max-content; }
 }
+
+/* Đồng bộ phong cách với trang portfolio: nền navy, nhấn xanh da trời */
+:root { --primary:#1673a8; --soft:#e4f2fb; --navy:linear-gradient(135deg,#071430 0%,#12305c 60%,#1b4a73 100%); --sky:#7dd3fc; }
+@media (prefers-color-scheme: dark) { :root { --primary:#5cc2f2; --primary-ink:#06182e; --soft:#17314d; } }
+.top { background:var(--navy); color:#fff; border-bottom:0; }
+.top .muted { color:#c3d4ec; }
+.top .btn { color:#fff; border-color:rgba(255,255,255,.35); }
+.top .logo { background:var(--sky); color:#071430; }
+.stat.main { background:var(--navy); border-color:transparent; color:#fff; }
+.login { background:var(--navy); }

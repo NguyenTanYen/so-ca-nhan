@@ -1,7 +1,7 @@
-// Lớp truy cập dữ liệu: Supabase (thật) hoặc localStorage (xem thử).
+// Lớp truy cập dữ liệu: Neon (thật) hoặc localStorage (xem thử).
 (() => {
   const cfg = window.APP_CONFIG || {};
-  const demo = !cfg.SUPABASE_URL || !cfg.SUPABASE_KEY;
+  const demo = !cfg.NEON_AUTH_URL || !cfg.NEON_DATA_API_URL;
   const byDate = (a, b) => b.date.localeCompare(a.date);
 
   function demoStore() {
@@ -38,8 +38,8 @@
     };
   }
 
-  function supabaseStore() {
-    const db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, { auth: { flowType: "pkce" } });
+  function neonStore() {
+    const db = window.neon.createClient({ auth: { url: cfg.NEON_AUTH_URL }, dataApi: { url: cfg.NEON_DATA_API_URL } });
     const check = ({ data, error }) => {
       if (!error) return data;
       if (error.code === "23503" || error.code === "23001") throw new Error("Lớp đã có buổi dạy. Hãy bỏ chọn “Lớp đang dạy” thay vì xóa.");
@@ -47,9 +47,12 @@
     };
     return {
       demo: false,
-      async user() { return (await db.auth.getSession()).data.session?.user ?? null; },
+      async user() { return (await db.auth.getSession()).data?.user ?? null; },
       async isOwner() { return check(await db.rpc("is_owner")) === true; },
-      async login() { check(await db.auth.signInWithOAuth({ provider: "github", options: { redirectTo: location.origin + location.pathname } })); },
+      async login() {
+        const { error } = await db.auth.signIn.social({ provider: "github", callbackURL: location.origin + location.pathname });
+        if (error) throw new Error(error.message);
+      },
       async logout() { await db.auth.signOut(); },
       async students() { return check(await db.from("students").select("*").order("name")); },
       async sessions(from, to) {
@@ -67,5 +70,5 @@
     };
   }
 
-  window.Store = demo ? demoStore() : supabaseStore();
+  window.Store = demo ? demoStore() : neonStore();
 })();

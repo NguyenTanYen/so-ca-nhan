@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self' data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.neon.tech https://*.neon.build; img-src 'self' data:">
   <title>Sổ cá nhân: lương gia sư và chi tiêu</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -29,7 +29,7 @@
 
     <div class="wrap">
       <p id="demo-banner" class="banner" hidden>
-        <strong>Chế độ xem thử:</strong> chưa cấu hình Supabase nên chưa có đăng nhập, dữ liệu chỉ lưu trên trình duyệt này.
+        <strong>Chế độ xem thử:</strong> chưa cấu hình Neon nên chưa có đăng nhập, dữ liệu chỉ lưu trên trình duyệt này.
         <button id="btn-sample" class="btn ghost">Nạp dữ liệu minh họa</button>
       </p>
 
@@ -180,7 +180,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="vendor/supabase.js"></script>
+  <script src="vendor/neon.js"></script>
   <script src="config.js"></script>
   <script src="calc.js"></script>
   <script src="store.js"></script>

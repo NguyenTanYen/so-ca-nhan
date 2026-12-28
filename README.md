@@ -1,6 +1,6 @@
 # Sổ lương gia sư và chi tiêu cá nhân
 
-HTML/CSS/JS thuần (không cần build) + Supabase (đăng nhập GitHub, PostgreSQL, RLS).
+HTML/CSS/JS thuần (không cần build) + Neon gói Free (đăng nhập GitHub, PostgreSQL, Data API, RLS).
 
 ## Xem thử
 Mở `index.html`. Khi `config.js` còn trống, web chạy chế độ xem thử (dữ liệu lưu ở trình duyệt).
@@ -12,29 +12,21 @@ Mở `index.html`. Khi `config.js` còn trống, web chạy chế độ xem th�
 4. Tab **Chi tiêu**: nhập ngày, giờ, số tiền, nội dung và hình thức trả.
 
 ## Đưa lên mạng
-1. **GitHub**: tạo repo (GitHub Free cần repo public để dùng Pages), tải toàn bộ file trong thư mục này lên.
-   Vào Settings > Pages > Deploy from a branch > `main` / `(root)`.
-   Ghi lại URL dạng `https://<username>.github.io/<repo>/`.
-2. **Supabase**: tạo project mới. Vào Authentication > Sign In / Providers > GitHub, bật và copy **Callback URL**.
-3. **GitHub OAuth App**: GitHub > Settings > Developer settings > OAuth Apps > New.
-   - Homepage URL: URL GitHub Pages
-   - Authorization callback URL: Callback URL ở bước 2
-   Dán Client ID và Client Secret **vào Supabase**, không đưa vào mã nguồn.
-4. **Supabase** > Authentication > URL Configuration: đặt Site URL và Redirect URLs là URL GitHub Pages.
-5. Mở `supabase/schema.sql`, kiểm tra GitHub ID trong hàm `is_owner()`
-   (đã điền sẵn), rồi chạy trong SQL Editor.
-6. Điền `SUPABASE_URL` và publishable key vào `config.js`, commit.
+1. GitHub Pages: Settings > Pages > Deploy from a branch > `main` / `(root)`.
+2. Neon: tạo project (gói Free), bật **Auth** và **Data API**.
+3. Auth: bật đăng nhập GitHub (dùng GitHub OAuth App của bạn, Client Secret chỉ dán vào Neon),
+   thêm `https://nguyentanyen.github.io` vào trusted domains.
+4. SQL Editor: chạy `database.sql`.
+5. Điền Auth URL và Data API URL vào `config.js`.
 
 ## Kiểm tra sau khi triển khai
-- Đăng nhập bằng tài khoản của bạn: thêm lớp, ghi buổi dạy, tải lại trang vẫn còn.
-- Đăng nhập bằng tài khoản GitHub khác (cửa sổ ẩn danh): phải báo "không có quyền".
+- Đăng nhập bằng tài khoản của bạn trên máy tính **và điện thoại**, thêm thử dữ liệu, tải lại trang.
+- Đăng nhập bằng tài khoản GitHub khác: phải báo "không có quyền".
 
 ## Công thức
 - Theo buổi: `đơn giá + phụ cấp/khấu trừ`
 - Theo giờ: `làm tròn(đơn giá × số phút / 60) + phụ cấp/khấu trừ`
 
 ## Lưu ý
-- Trang và mã nguồn là công khai; dữ liệu được RLS bảo vệ. Người lạ vẫn có thể bấm đăng nhập và tạo tài khoản
-  trong project Supabase, nhưng không đọc hay ghi được dữ liệu.
-- Project Supabase gói Free có thể bị tạm dừng khi lâu không dùng; vào Dashboard để khôi phục.
+- Trang và mã nguồn là công khai; dữ liệu được RLS bảo vệ.
 - Nên xuất CSV định kỳ để sao lưu.

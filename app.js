@@ -364,7 +364,7 @@
         await Store.logout();
         return showLogin("Tài khoản GitHub này không có quyền truy cập.");
       }
-      $("#user-name").textContent = user.user_metadata?.user_name ?? "";
+      $("#user-name").textContent = user.name ?? "";
       $("#app").hidden = false;
       await reload();
     } catch (e) { showLogin(e.message); }
