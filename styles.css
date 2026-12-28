@@ -167,20 +167,30 @@ textarea { display:block; width:100%; margin-top:4px; font:inherit; font-weight:
 .sheet table { width:100%; border-collapse:collapse; }
 .sheet th, .sheet td { text-align:left; vertical-align:top; padding:8px 6px; }
 .sheet th { background:#e4f2fb; color:#12305c; }
-.sheet tbody { border-bottom:1px solid #dbe4f2; break-inside:avoid; }
+.sheet tr { border-bottom:1px solid #dbe4f2; break-inside:avoid; }
+.sheet td { vertical-align:middle; }
 .sheet td small { display:block; color:#5d6b84; }
 .sheet .num { text-align:right; white-space:nowrap; }
-.sheet .proof { padding-top:0; }
-.sheet .proof img { width:170px; max-width:48%; max-height:170px; object-fit:contain; margin:0 8px 6px 0; vertical-align:top; border:1px solid #dbe4f2; border-radius:8px; }
+.sheet .proof { width:1%; }
+.sheet .proof div { display:flex; gap:4px; }
+.sheet .proof img { width:52px; height:52px; object-fit:cover; border:1px solid #dbe4f2; border-radius:6px; }
+.sheet .count { margin:12px 0 0; text-align:right; }
 .sheet .totals { margin-top:12px; text-align:right; }
 .sheet .totals p { margin:2px 0; }
 .sheet .message { margin-top:14px; white-space:pre-wrap; background:#f2f6fc; border-radius:10px; padding:10px 12px; }
 @media print {
-  @page { margin:12mm; }
+  @page { size:A4; margin:10mm; }
   body { background:#fff; }
   .report-tools, #toast { display:none !important; }
   #report { max-width:none; padding:0; }
-  .sheet { border:0; padding:0; border-radius:0; }
+  .sheet { border:0; padding:0 4mm; border-radius:0; font-size:12px; line-height:1.35; }
+  .sheet header h1 { font-size:18px; }
+  .sheet header p { margin:2px 0 6px; }
+  .sheet dl { margin-bottom:8px; }
+  .sheet th, .sheet td { padding:3px 5px; }
+  .sheet .proof div { gap:3px; }
+  .sheet .proof img { width:42px; height:42px; }
+  .sheet .message { margin-top:8px; padding:6px 10px; }
   .sheet th, .sheet header { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 }
 .sheet td:first-child { white-space:nowrap; }
@@ -188,4 +198,9 @@ textarea { display:block; width:100%; margin-top:4px; font:inherit; font-weight:
 @media screen and (max-width:520px) {
   .sheet { padding:14px 10px; font-size:.86rem; }
   .sheet th, .sheet td { padding:7px 4px; }
+}
+@media screen and (max-width:520px) {
+  .sheet td:first-child { white-space:normal; width:1%; min-width:62px; }
+  .sheet .proof div { flex-wrap:wrap; width:92px; }
+  .sheet .proof img { width:44px; height:44px; }
 }
