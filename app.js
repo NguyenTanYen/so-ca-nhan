@@ -9,6 +9,27 @@
   const sum = (list, key) => list.reduce((t, x) => t + Number(x[key]), 0);
   const hours = (min) => (min / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
+  // Ô tiền hiển thị dấu chấm ngăn hàng nghìn (66.000); money() đổi lại thành số.
+  const money = (value) => {
+    const text = String(value ?? "").trim(), digits = text.replace(/\D/g, "");
+    return digits ? (text.startsWith("-") ? -1 : 1) * Number(digits) : 0;
+  };
+  const moneyText = (value) => {
+    const text = String(value ?? "").trim(), digits = text.replace(/\D/g, "");
+    return (text.startsWith("-") ? "-" : "") + (digits ? Number(digits).toLocaleString("vi-VN") : "");
+  };
+  // Chạy ở pha capture để các trình xử lý khác đọc được giá trị đã định dạng.
+  document.addEventListener("input", (e) => {
+    const input = e.target;
+    if (!input.matches?.("[data-money]")) return;
+    const after = input.value.slice(input.selectionStart ?? input.value.length).replace(/\D/g, "").length;
+    input.value = moneyText(input.value);
+    // Giữ con trỏ đúng chỗ khi sửa ở giữa số
+    let pos = input.value.length;
+    for (let seen = 0; seen < after && pos > 0; pos--) if (/\d/.test(input.value[pos - 1])) seen++;
+    input.setSelectionRange(pos, pos);
+  }, true);
+
   let students = [], sessions = [], expenses = [], photoIndex = [], receipts = [], userName = "", month = ym(new Date()), ticket = 0;
   const student = (id) => students.find((s) => s.id === id);
 
@@ -187,6 +208,7 @@
     fStudent.elements.id.value = st?.id ?? "";
     if (st) {
       for (const k of ["name", "subject", "mode", "rate", "minutes"]) fStudent.elements[k].value = st[k];
+      fStudent.elements.rate.value = moneyText(st.rate);
       fStudent.elements.active.checked = st.active;
     }
     $("#student-title").textContent = st ? "Cài đặt lớp" : "Thêm lớp";
@@ -202,13 +224,14 @@
   const pricing = () => ({ mode: editing.mode, rate: Number(editing.rate) });
   function preview() {
     const { minutes, extra } = fSession.elements;
-    $("#preview").textContent = vnd.format(Calc.amount({ ...pricing(), minutes: Number(minutes.value), extra: Number(extra.value) }));
+    $("#preview").textContent = vnd.format(Calc.amount({ ...pricing(), minutes: Number(minutes.value), extra: money(extra.value) }));
   }
   function openSession(s) {
     editing = s;
     fSession.reset();
     const f = fSession.elements;
     for (const k of ["id", "date", "minutes", "note", "extra"]) f[k].value = s[k];
+    f.extra.value = moneyText(s.extra);
     f.paid.checked = s.paid;
     preview();
     $("#dlg-session").showModal();
@@ -404,9 +427,10 @@
     f.time.value = nowTime();
   };
   const expenseRow = (f) => {
-    const row = { date: f.date.value, time: f.time.value.slice(0, 5), amount: Math.round(Number(f.amount.value)), note: f.note.value.trim(), method: f.method.value.trim() };
+    const row = { date: f.date.value, time: f.time.value.slice(0, 5), amount: money(f.amount.value), note: f.note.value.trim(), method: f.method.value.trim() };
     if (!row.note || !row.method) throw new Error("Hãy ghi nội dung chi và hình thức trả.");
     if (!(row.amount > 0)) throw new Error("Số tiền phải lớn hơn 0.");
+    if (row.amount > 1e10) throw new Error("Số tiền tối đa là 10.000.000.000.");
     return row;
   };
   fSpend.addEventListener("submit", guard(async (e) => {
@@ -432,6 +456,7 @@
   const fExpense = $("#form-expense");
   function openExpense(x) {
     for (const k of ["id", "date", "amount", "note", "method"]) fExpense.elements[k].value = x[k];
+    fExpense.elements.amount.value = moneyText(x.amount);
     fExpense.elements.time.value = x.time.slice(0, 5);
     $("#dlg-expense").showModal();
     openExpensePhotos(x.id);
@@ -465,14 +490,17 @@
   bindForm(fStudent, "students", (f) => {
     const name = f.name.value.trim();
     if (!name) throw new Error("Tên lớp không được để trống.");
-    return { name, subject: f.subject.value.trim(), mode: f.mode.value, rate: Math.round(Number(f.rate.value)), minutes: Number(f.minutes.value), active: f.active.checked };
+    const rate = money(f.rate.value);
+    if (rate < 0 || rate > 1e8) throw new Error("Tiền 1 buổi phải từ 0 đến 100.000.000.");
+    return { name, subject: f.subject.value.trim(), mode: f.mode.value, rate, minutes: Number(f.minutes.value), active: f.active.checked };
   });
   bindForm(fSession, "sessions", (f) => {
     const row = {
       student_id: editing.student_id, date: f.date.value, minutes: Number(f.minutes.value),
-      ...pricing(), extra: Math.round(Number(f.extra.value)), note: f.note.value.trim(), paid: f.paid.checked,
+      ...pricing(), extra: money(f.extra.value), note: f.note.value.trim(), paid: f.paid.checked,
       paid_at: f.paid.checked ? editing.paid_at || new Date().toISOString() : null,
     };
+    if (Math.abs(row.extra) > 1e8) throw new Error("Phụ cấp/khấu trừ tối đa 100.000.000.");
     if (Calc.amount(row) < 0) throw new Error("Khấu trừ không được lớn hơn tiền buổi dạy.");
     return row;
   });

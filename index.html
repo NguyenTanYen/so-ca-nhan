@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.neon.tech https://*.neon.build; img-src 'self' data:">
   <title>Sổ cá nhân: lương gia sư và chi tiêu</title>
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <main id="login" class="login" hidden>
@@ -66,7 +66,7 @@
           <form id="form-spend" class="quick">
             <label>Ngày<input name="date" type="date" required></label>
             <label>Giờ<input name="time" type="time" required></label>
-            <label>Số tiền (VND)<input name="amount" type="number" min="1" max="10000000000" step="1" required inputmode="numeric"></label>
+            <label>Số tiền (VND)<input name="amount" type="text" data-money inputmode="numeric" autocomplete="off" required></label>
             <label class="grow">Chi cho việc gì<input name="note" required maxlength="200" placeholder="Ví dụ: Ăn trưa"></label>
             <label>Trả bằng<input name="method" list="methods" required maxlength="40" placeholder="Tiền mặt, Momo…"></label>
             <div id="pick-expense" class="picker"></div>
@@ -111,7 +111,7 @@
       <h3 id="student-title">Thêm lớp</h3>
       <input type="hidden" name="id">
       <label>Tên lớp<input name="name" required maxlength="80" placeholder="Ví dụ: Toán 9 - bé An"></label>
-      <label>Tiền 1 buổi (VND)<input name="rate" type="number" min="0" max="100000000" step="1000" required></label>
+      <label>Tiền 1 buổi (VND)<input name="rate" type="text" data-money inputmode="numeric" autocomplete="off" required></label>
       <label>Môn / ghi chú về lớp (không bắt buộc)<input name="subject" maxlength="80" placeholder="Lịch T3, T5 lúc 19h"></label>
       <details>
         <summary>Tùy chọn thêm</summary>
@@ -142,7 +142,7 @@
         <label>Số phút<input name="minutes" type="number" min="15" max="600" step="5" required></label>
       </div>
       <label>Nội dung dạy<input name="note" maxlength="200"></label>
-      <label>Phụ cấp (+) hoặc khấu trừ (−), VND<input name="extra" type="number" step="1000" min="-100000000" max="100000000"></label>
+      <label>Phụ cấp (+) hoặc khấu trừ (−), VND<input name="extra" type="text" data-money autocomplete="off"></label>
       <label class="check"><input name="paid" type="checkbox"> Đã nhận tiền</label>
       <div id="edit-session-photos" class="picker"></div>
       <p class="preview">Thành tiền: <strong id="preview"></strong></p>
@@ -163,7 +163,7 @@
         <label>Ngày<input name="date" type="date" required></label>
         <label>Giờ<input name="time" type="time" required></label>
       </div>
-      <label>Số tiền (VND)<input name="amount" type="number" min="1" max="10000000000" step="1" required></label>
+      <label>Số tiền (VND)<input name="amount" type="text" data-money inputmode="numeric" autocomplete="off" required></label>
       <label>Chi cho việc gì<input name="note" required maxlength="200"></label>
       <label>Trả bằng<input name="method" list="methods" required maxlength="40"></label>
       <div id="edit-expense-photos" class="picker"></div>
@@ -208,11 +208,11 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="vendor/neon.js?v=8"></script>
-  <script src="config.js?v=8"></script>
-  <script src="calc.js?v=8"></script>
-  <script src="photo.js?v=8"></script>
-  <script src="store.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="vendor/neon.js?v=9"></script>
+  <script src="config.js?v=9"></script>
+  <script src="calc.js?v=9"></script>
+  <script src="photo.js?v=9"></script>
+  <script src="store.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
