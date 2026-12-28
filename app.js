@@ -595,10 +595,14 @@
     try {
       const user = await Store.user();
       if (!user) return showLogin();
-      if (!(await Store.isOwner())) {
-        await Store.logout();
-        return showLogin("Tài khoản GitHub này không có quyền truy cập.");
+      // Không tự đăng xuất khi kiểm tra quyền thất bại: làm vậy sẽ hủy phiên đang còn hạn.
+      // Dữ liệu vẫn được Row Level Security bảo vệ. Thử lại một lần trước khi báo lỗi.
+      let owner = await Store.isOwner();
+      if (!owner) {
+        await new Promise((done) => setTimeout(done, 1500));
+        owner = await Store.isOwner();
       }
+      if (!owner) return showLogin("Chưa xác nhận được quyền truy cập. Hãy tải lại trang, hoặc đăng nhập đúng tài khoản GitHub.");
       userName = user.name ?? "";
       $("#user-name").textContent = userName;
       $("#app").hidden = false;
