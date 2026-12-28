@@ -13,7 +13,7 @@
     return {
       demo: true,
       async students() { return [...memory.students].sort((a, b) => a.name.localeCompare(b.name, "vi")); },
-      async sessions(from, to) { return memory.sessions.filter((s) => s.date >= from && s.date < to).sort(byDate).map(withAmount); },
+      async sessions() { return [...memory.sessions].sort(byDate).map(withAmount); },
       async expenses(from, to) {
         const key = (x) => `${x.date} ${x.time}`;
         return memory.expenses.filter((x) => x.date >= from && x.date < to).sort((a, b) => key(b).localeCompare(key(a)));
@@ -34,10 +34,11 @@
         if (table === "sessions") memory.session_photos = memory.session_photos.filter((p) => p.session_id !== id);
         persist();
       },
-      async photoIndex(ids) { return memory.session_photos.filter((p) => ids.includes(p.session_id)).map(({ id, session_id }) => ({ id, session_id })); },
+      async photoIndex(ids) { return memory.session_photos.filter((p) => !ids || ids.includes(p.session_id)).map(({ id, session_id }) => ({ id, session_id })); },
       async photos(ids) { return memory.session_photos.filter((p) => ids.includes(p.session_id)); },
       async setPaid(ids, paid) {
-        memory.sessions.forEach((s) => { if (ids.includes(s.id)) s.paid = paid; });
+        const paid_at = paid ? new Date().toISOString() : null;
+        memory.sessions.forEach((s) => { if (ids.includes(s.id)) Object.assign(s, { paid, paid_at }); });
         persist();
       },
     };
@@ -50,6 +51,15 @@
       if (error.code === "23503" || error.code === "23001") throw new Error("Lớp đã có buổi dạy. Hãy bỏ chọn “Lớp đang dạy” thay vì xóa.");
       throw new Error(error.message);
     };
+    // Data API trả tối đa một số dòng mỗi lần: đọc tiếp cho đến hết.
+    const all = async (query) => {
+      const rows = [];
+      for (;;) {
+        const batch = check(await query().range(rows.length, rows.length + 999));
+        if (!batch.length) return rows;
+        rows.push(...batch);
+      }
+    };
     return {
       demo: false,
       async user() { return (await db.auth.getSession()).data?.user ?? null; },
@@ -60,8 +70,8 @@
       },
       async logout() { await db.auth.signOut(); },
       async students() { return check(await db.from("students").select("*").order("name")); },
-      async sessions(from, to) {
-        return check(await db.from("sessions").select("*").gte("date", from).lt("date", to).order("date", { ascending: false }));
+      async sessions() {
+        return all(() => db.from("sessions").select("*").order("date", { ascending: false }).order("id"));
       },
       async expenses(from, to) {
         return check(await db.from("expenses").select("*").gte("date", from).lt("date", to)
@@ -73,13 +83,14 @@
         return id;
       },
       async photoIndex(ids) {
-        return ids.length ? check(await db.from("session_photos").select("id,session_id").in("session_id", ids)) : [];
+        if (ids) return ids.length ? check(await db.from("session_photos").select("id,session_id").in("session_id", ids)) : [];
+        return all(() => db.from("session_photos").select("id,session_id").order("id"));
       },
       async photos(ids) {
         return ids.length ? check(await db.from("session_photos").select("id,session_id,data").in("session_id", ids).order("created_at")) : [];
       },
       async remove(table, id) { check(await db.from(table).delete().eq("id", id)); },
-      async setPaid(ids, paid) { check(await db.from("sessions").update({ paid }).in("id", ids)); },
+      async setPaid(ids, paid) { check(await db.from("sessions").update({ paid, paid_at: paid ? new Date().toISOString() : null }).in("id", ids)); },
     };
   }
 

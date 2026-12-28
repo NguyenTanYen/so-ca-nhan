@@ -39,6 +39,7 @@ create table public.sessions (
   extra      bigint not null default 0 check (extra between -100000000 and 100000000),
   note       text   not null default '' check (char_length(note) <= 200),
   paid       boolean not null default false,
+  paid_at    timestamptz, -- lúc bấm nhận lương; các buổi cùng giá trị là một đợt
   amount     bigint generated always as (
     (case when mode = 'hour' then round(rate::numeric * minutes / 60)::bigint else rate end) + extra
   ) stored check (amount >= 0)

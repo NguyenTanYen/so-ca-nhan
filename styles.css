@@ -74,9 +74,6 @@ menu { display:flex; gap:8px; padding:0; margin:16px 0 0; }
 @media (max-width:520px) {
   .stat { padding:12px; }
   .stat b { font-size:1.12rem; }
-  #sessions .item { flex-wrap:wrap; row-gap:6px; }
-  #sessions .info { flex-basis:calc(100% - 60px); }
-  #sessions .badge { margin-left:56px; margin-right:auto; }
 }
 .classes { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr)); }
 .classes > .empty { grid-column:1/-1; }
@@ -204,3 +201,9 @@ textarea { display:block; width:100%; margin-top:4px; font:inherit; font-weight:
   .sheet .proof div { flex-wrap:wrap; width:92px; }
   .sheet .proof img { width:44px; height:44px; }
 }
+.day { width:52px; flex:none; }
+.cycle { border-top:1px solid var(--line); padding:10px 0; }
+.cycle:first-child { border-top:0; }
+.cycle summary { font-size:.95rem; }
+.cycle summary small { display:block; margin-left:18px; color:var(--muted); font-weight:400; }
+.cycle-tools { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px; }
