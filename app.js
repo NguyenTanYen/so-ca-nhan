@@ -257,6 +257,11 @@
 
   // ----- Phiếu buổi dạy gửi phụ huynh -----
   let report = null, pageTitle = document.title;
+  // Ảnh càng lớn khi càng ít buổi, sao cho phiếu vẫn vừa một trang A4.
+  const shotHeight = (count) => {
+    const rows = count > 8 ? Math.ceil(count / 2) : count;
+    return Math.max(62, Math.min(116, Math.floor(930 / rows) - 15));
+  };
   function drawReport() {
     const { cls, list, shots } = report;
     const fee = $("#report-fee").checked, withPhotos = $("#report-photos").checked;
@@ -271,17 +276,18 @@
         <div><dt>Lớp</dt><dd>${esc(cls.name)}</dd></div>
         ${userName ? `<div><dt>Giáo viên</dt><dd>${esc(userName)}</dd></div>` : ""}
       </dl>
-      <table>
-        <thead><tr><th>Ngày học</th><th>Nội dung</th>${withPhotos ? "<th>Hình ảnh</th>" : ""}${fee ? '<th class="num">Học phí</th>' : ""}</tr></thead>
-        <tbody>${list.map((s) => `
-          <tr>
-            <td>${new Date(`${s.date}T00:00:00`).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" })}<small>${s.minutes} phút</small></td>
-            <td>${esc(s.note) || "—"}</td>
-            ${withPhotos ? `<td class="proof"><div>${shots.filter((p) => p.session_id === s.id).map((p) => `<img src="${esc(p.data)}" alt="Ảnh buổi học">`).join("")}</div></td>` : ""}
-            ${fee ? `<td class="num">${vnd.format(s.amount)}</td>` : ""}
-          </tr>`).join("")}
-        </tbody>
-      </table>
+      <ol class="cards${list.length > 8 ? " two" : ""}" style="--shot:${shotHeight(list.length)}px">${list.map((s, i) => {
+        const images = shots.filter((p) => p.session_id === s.id).slice(0, 4);
+        return `<li>
+          ${withPhotos ? `<div class="shot n${images.length}">${images.map((p) => `<img src="${esc(p.data)}" alt="Ảnh buổi học">`).join("") || "<span>Không có ảnh</span>"}</div>` : ""}
+          <div class="what">
+            <span class="no">Buổi ${i + 1}</span>
+            <b>${toDate(s.date).toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit" })}</b>
+            <small>${s.minutes} phút${fee ? ` · ${vnd.format(s.amount)}` : ""}</small>
+            ${s.note ? `<p>${esc(s.note)}</p>` : ""}
+          </div>
+        </li>`;
+      }).join("")}</ol>
       <p class="count">Tổng số buổi: <b>${list.length}</b></p>
       ${fee ? `<div class="totals"><p>Tổng học phí: <b>${vnd.format(total)}</b></p><p>Đã đóng: <b>${vnd.format(total - due)}</b></p><p>Còn lại: <b>${vnd.format(due)}</b></p></div>` : ""}
       ${message ? `<p class="message">${esc(message)}</p>` : ""}`;
