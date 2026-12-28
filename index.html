@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self' data:">
+  <title>Sổ cá nhân: lương gia sư và chi tiêu</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <div class="card login-card">
+      <div class="logo">₫</div>
+      <h1>Sổ cá nhân</h1>
+      <p class="muted">Trang cá nhân. Chỉ tài khoản chủ sở hữu mới xem được dữ liệu.</p>
+      <button id="btn-login" class="btn primary">Đăng nhập bằng GitHub</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </div>
+  </main>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand"><span class="logo small">₫</span> Sổ cá nhân</div>
+      <div class="user">
+        <span id="user-name" class="muted"></span>
+        <button id="btn-logout" class="btn ghost">Đăng xuất</button>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <p id="demo-banner" class="banner" hidden>
+        <strong>Chế độ xem thử:</strong> chưa cấu hình Supabase nên chưa có đăng nhập, dữ liệu chỉ lưu trên trình duyệt này.
+        <button id="btn-sample" class="btn ghost">Nạp dữ liệu minh họa</button>
+      </p>
+
+      <nav class="tabs" aria-label="Chức năng">
+        <a href="#day-hoc" id="tab-teach">Dạy học</a>
+        <a href="#chi-tieu" id="tab-spend">Chi tiêu</a>
+      </nav>
+
+      <div class="month-bar">
+        <button id="prev" class="btn icon" aria-label="Tháng trước">‹</button>
+        <input id="month" type="month" aria-label="Chọn tháng">
+        <button id="next" class="btn icon" aria-label="Tháng sau">›</button>
+        <span class="spacer"></span>
+        <button id="btn-csv" class="btn ghost">Xuất CSV</button>
+        <button id="btn-student" class="btn primary">+ Thêm lớp</button>
+      </div>
+
+      <div id="class-head" class="class-head" hidden>
+        <a href="#day-hoc" class="btn ghost">‹ Tất cả lớp</a>
+        <div class="info"><h1 id="class-name"></h1><span id="class-info" class="muted"></span></div>
+        <button id="btn-setup" class="btn">Cài đặt lớp</button>
+      </div>
+
+      <section class="stats" id="stats"></section>
+
+      <section id="overview">
+        <div id="classes" class="classes"></div>
+      </section>
+
+      <div id="spending" class="detail" hidden>
+        <section class="card">
+          <h2>Ghi khoản chi</h2>
+          <form id="form-spend" class="quick">
+            <label>Ngày<input name="date" type="date" required></label>
+            <label>Giờ<input name="time" type="time" required></label>
+            <label>Số tiền (VND)<input name="amount" type="number" min="1" max="10000000000" step="1" required inputmode="numeric"></label>
+            <label class="grow">Chi cho việc gì<input name="note" required maxlength="200" placeholder="Ví dụ: Ăn trưa"></label>
+            <label>Trả bằng<input name="method" list="methods" required maxlength="40" placeholder="Tiền mặt, Momo…"></label>
+            <button class="btn primary">Ghi khoản chi</button>
+          </form>
+          <datalist id="methods"></datalist>
+        </section>
+        <section class="card">
+          <h2>Theo hình thức trả</h2>
+          <div id="by-method"></div>
+        </section>
+        <section class="card">
+          <h2>Các khoản chi trong tháng</h2>
+          <div id="expenses"></div>
+        </section>
+      </div>
+
+      <div id="detail" class="detail" hidden>
+        <section class="card">
+          <h2>Ghi buổi dạy</h2>
+          <form id="form-quick" class="quick">
+            <label>Ngày dạy<input name="date" type="date" required></label>
+            <label class="grow">Nội dung dạy (không bắt buộc)<input name="note" maxlength="200" placeholder="Ví dụ: Ôn phương trình bậc hai"></label>
+            <button class="btn primary">Ghi buổi</button>
+          </form>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Các buổi trong tháng</h2><button id="btn-collect" class="btn tiny"></button></div>
+          <div id="sessions"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="dlg-student">
+    <form id="form-student" method="dialog">
+      <h3 id="student-title">Thêm lớp</h3>
+      <input type="hidden" name="id">
+      <label>Tên lớp<input name="name" required maxlength="80" placeholder="Ví dụ: Toán 9 - bé An"></label>
+      <label>Tiền 1 buổi (VND)<input name="rate" type="number" min="0" max="100000000" step="1000" required></label>
+      <label>Môn / ghi chú về lớp (không bắt buộc)<input name="subject" maxlength="80" placeholder="Lịch T3, T5 lúc 19h"></label>
+      <details>
+        <summary>Tùy chọn thêm</summary>
+        <label>Cách tính
+          <select name="mode">
+            <option value="session">Theo buổi</option>
+            <option value="hour">Theo giờ (ô tiền ở trên là giá 1 giờ)</option>
+          </select>
+        </label>
+        <label>Thời lượng 1 buổi (phút)<input name="minutes" type="number" min="15" max="600" step="5" value="90" required></label>
+        <label class="check"><input name="active" type="checkbox" checked> Lớp đang dạy</label>
+      </details>
+      <menu>
+        <button type="button" class="btn danger" data-delete>Xóa</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Hủy</button>
+        <button class="btn primary">Lưu</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-session">
+    <form id="form-session" method="dialog">
+      <h3>Sửa buổi dạy</h3>
+      <input type="hidden" name="id">
+      <div class="row">
+        <label>Ngày dạy<input name="date" type="date" required></label>
+        <label>Số phút<input name="minutes" type="number" min="15" max="600" step="5" required></label>
+      </div>
+      <label>Nội dung dạy<input name="note" maxlength="200"></label>
+      <label>Phụ cấp (+) hoặc khấu trừ (−), VND<input name="extra" type="number" step="1000" min="-100000000" max="100000000"></label>
+      <label class="check"><input name="paid" type="checkbox"> Đã nhận tiền</label>
+      <p class="preview">Thành tiền: <strong id="preview"></strong></p>
+      <menu>
+        <button type="button" class="btn danger" data-delete>Xóa</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Hủy</button>
+        <button class="btn primary">Lưu</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-expense">
+    <form id="form-expense" method="dialog">
+      <h3>Sửa khoản chi</h3>
+      <input type="hidden" name="id">
+      <div class="row">
+        <label>Ngày<input name="date" type="date" required></label>
+        <label>Giờ<input name="time" type="time" required></label>
+      </div>
+      <label>Số tiền (VND)<input name="amount" type="number" min="1" max="10000000000" step="1" required></label>
+      <label>Chi cho việc gì<input name="note" required maxlength="200"></label>
+      <label>Trả bằng<input name="method" list="methods" required maxlength="40"></label>
+      <menu>
+        <button type="button" class="btn danger" data-delete>Xóa</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Hủy</button>
+        <button class="btn primary">Lưu</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-confirm">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <menu>
+        <span class="spacer"></span>
+        <button class="btn ghost" value="no">Hủy</button>
+        <button class="btn primary" value="yes">Đồng ý</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="calc.js"></script>
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

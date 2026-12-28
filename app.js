@@ -1,0 +1,372 @@
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const vnd = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pad = (n) => String(n).padStart(2, "0");
+  const ym = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  const today = () => { const d = new Date(); return `${ym(d)}-${pad(d.getDate())}`; };
+  const shiftMonth = (value, delta) => { const [y, m] = value.split("-").map(Number); return ym(new Date(y, m - 1 + delta, 1)); };
+  const sum = (list, key) => list.reduce((t, x) => t + Number(x[key]), 0);
+  const hours = (min) => (min / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+
+  let students = [], sessions = [], expenses = [], month = ym(new Date()), ticket = 0;
+  const student = (id) => students.find((s) => s.id === id);
+
+  function toast(message) {
+    const t = $("#toast");
+    t.textContent = message;
+    t.classList.add("show");
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => t.classList.remove("show"), 3500);
+  }
+  const ask = (message) => new Promise((resolve) => {
+    const d = $("#dlg-confirm");
+    $("#confirm-text").textContent = message;
+    d.returnValue = "";
+    d.addEventListener("close", () => resolve(d.returnValue === "yes"), { once: true });
+    d.showModal();
+  });
+  const guard = (fn) => async (...args) => {
+    try { await fn(...args); } catch (e) { toast(e.message || "Có lỗi xảy ra"); }
+  };
+
+  async function reload() {
+    const mine = ++ticket; // bỏ kết quả cũ khi đổi tháng liên tục
+    const range = [`${month}-01`, `${shiftMonth(month, 1)}-01`];
+    const [st, ss, ex] = await Promise.all([Store.students(), Store.sessions(...range), Store.expenses(...range)]);
+    if (mine !== ticket) return;
+    students = st; sessions = ss; expenses = ex;
+    render();
+  }
+
+  const currentId = () => (location.hash.startsWith("#lop-") ? location.hash.slice(5) : null);
+  const sessionsOf = (id) => sessions.filter((s) => s.student_id === id);
+
+  const spendingTab = () => location.hash === "#chi-tieu";
+
+  function render() {
+    $("#month").value = month;
+    const spend = spendingTab();
+    $("#tab-teach").setAttribute("aria-current", spend ? "false" : "page");
+    $("#tab-spend").setAttribute("aria-current", spend ? "page" : "false");
+    $("#spending").hidden = !spend;
+    if (spend) {
+      $("#overview").hidden = $("#detail").hidden = $("#class-head").hidden = $("#btn-student").hidden = true;
+      return renderSpending();
+    }
+    const cls = student(currentId());
+    const list = cls ? sessionsOf(cls.id) : sessions;
+    const total = sum(list, "amount");
+    const paid = sum(list.filter((s) => s.paid), "amount");
+    const stat = (label, value, css = "") => `<div class="card stat ${css}"><span>${label}</span><b>${value}</b></div>`;
+    $("#stats").innerHTML =
+      stat(cls ? "Lương lớp này" : "Tổng lương tháng", vnd.format(total), "main") +
+      stat("Đã nhận", vnd.format(paid)) +
+      stat("Còn phải thu", vnd.format(total - paid), "due") +
+      stat("Số buổi đã dạy", list.length);
+    $("#overview").hidden = !!cls;
+    $("#btn-student").hidden = !!cls;
+    $("#detail").hidden = $("#class-head").hidden = !cls;
+    cls ? renderClass(cls, list) : renderOverview();
+  }
+
+  function renderSpending() {
+    const total = sum(expenses, "amount");
+    const stat = (label, value, css = "") => `<div class="card stat ${css}"><span>${label}</span><b>${value}</b></div>`;
+    const days = new Map(), methods = new Map();
+    for (const x of expenses) {
+      if (!days.has(x.date)) days.set(x.date, []);
+      days.get(x.date).push(x);
+      methods.set(x.method, (methods.get(x.method) || 0) + Number(x.amount));
+    }
+    $("#stats").innerHTML =
+      stat("Tổng chi tháng", vnd.format(total), "main") +
+      stat("Chi hôm nay", month === ym(new Date()) ? vnd.format(sum(days.get(today()) || [], "amount")) : "—") +
+      stat("Trung bình ngày có chi", vnd.format(days.size ? Math.round(total / days.size) : 0)) +
+      stat("Số khoản chi", expenses.length);
+
+    $("#by-method").innerHTML = methods.size ? `<ul class="list">${[...methods].sort((a, b) => b[1] - a[1]).map(([name, value]) => `
+      <li class="item">
+        <div class="info">${esc(name)}<div class="bar"><i style="width:${(value / total) * 100}%"></i></div></div>
+        <span class="money">${vnd.format(value)}</span>
+      </li>`).join("")}</ul>` : `<p class="empty">Chưa có dữ liệu.</p>`;
+
+    $("#expenses").innerHTML = days.size ? [...days].map(([date, list]) => `
+      <div class="day-head"><span>${new Date(`${date}T00:00:00`).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit" })}</span><span>${vnd.format(sum(list, "amount"))}</span></div>
+      <ul class="list">${list.map((x) => `
+        <li class="item">
+          <span class="time">${esc(x.time.slice(0, 5))}</span>
+          <div class="info">${esc(x.note)}<small>Trả bằng: ${esc(x.method)}</small></div>
+          <span class="money">${vnd.format(x.amount)}</span>
+          <button class="btn tiny ghost" data-edit-expense="${esc(x.id)}">Sửa</button>
+        </li>`).join("")}</ul>`).join("") : `<p class="empty">Tháng này chưa có khoản chi nào.</p>`;
+
+    const known = new Set(["Tiền mặt", "Chuyển khoản", "Ví điện tử", "Thẻ ngân hàng", ...methods.keys()]);
+    $("#methods").innerHTML = [...known].map((m) => `<option value="${esc(m)}"></option>`).join("");
+  }
+
+  function renderOverview() {
+    const cards = [...students].sort((a, b) => b.active - a.active).map((c) => {
+      const list = sessionsOf(c.id);
+      const due = sum(list.filter((s) => !s.paid), "amount");
+      return `<a class="card class-card ${c.active ? "" : "off"}" href="#lop-${esc(c.id)}">
+        <h2>${esc(c.name)}</h2>
+        <span class="muted">${vnd.format(c.rate)} / ${c.mode === "hour" ? "giờ" : "buổi"}${c.subject ? " · " + esc(c.subject) : ""}</span>
+        <strong class="big">${vnd.format(sum(list, "amount"))}</strong>
+        <span class="foot"><span>${list.length} buổi trong tháng</span>
+          ${!c.active ? '<span class="muted">Đã nghỉ</span>' : due ? `<span class="badge">Chưa thu ${vnd.format(due)}</span>` : list.length ? '<span class="badge ok">Đã thu đủ</span>' : ""}</span>
+      </a>`;
+    }).join("");
+    $("#classes").innerHTML = cards || `<p class="card empty">Chưa có lớp nào. Bấm “+ Thêm lớp” để cài tên lớp và tiền 1 buổi.</p>`;
+  }
+
+  function renderClass(cls, list) {
+    $("#class-name").textContent = cls.name;
+    $("#class-info").textContent = `${vnd.format(cls.rate)} / ${cls.mode === "hour" ? "giờ" : "buổi"} · ${cls.minutes} phút${cls.subject ? " · " + cls.subject : ""}`;
+    const due = sum(list.filter((s) => !s.paid), "amount");
+    $("#btn-collect").hidden = !list.some((s) => !s.paid);
+    $("#btn-collect").textContent = `Đã thu đủ ${vnd.format(due)}`;
+    $("#sessions").innerHTML = list.length ? `<ul class="list">${list.map((s) => {
+      const d = new Date(`${s.date}T00:00:00`);
+      return `<li class="item">
+        <div class="day">${d.getDate()}<small>${d.getDay() ? "T" + (d.getDay() + 1) : "CN"}</small></div>
+        <div class="info">${s.note ? esc(s.note) : '<span class="muted">Không ghi nội dung</span>'}</div>
+        <button class="badge ${s.paid ? "ok" : ""}" data-paid="${esc(s.id)}" title="Bấm để đổi trạng thái">${s.paid ? "Đã nhận" : "Chưa nhận"}</button>
+        <span class="money">${vnd.format(s.amount)}</span>
+        <button class="btn tiny ghost" data-edit-session="${esc(s.id)}">Sửa</button>
+      </li>`;
+    }).join("")}</ul>` : `<p class="empty">Tháng này lớp chưa có buổi nào.</p>`;
+  }
+
+  // ----- Form lớp (bảng "students") -----
+  const fStudent = $("#form-student");
+  function openStudent(st) {
+    fStudent.reset();
+    fStudent.elements.id.value = st?.id ?? "";
+    if (st) {
+      for (const k of ["name", "subject", "mode", "rate", "minutes"]) fStudent.elements[k].value = st[k];
+      fStudent.elements.active.checked = st.active;
+    }
+    $("#student-title").textContent = st ? "Cài đặt lớp" : "Thêm lớp";
+    fStudent.querySelector("details").open = st?.mode === "hour" || st?.active === false;
+    fStudent.querySelector("[data-delete]").hidden = !st;
+    $("#dlg-student").showModal();
+  }
+
+  // ----- Form buổi dạy -----
+  const fSession = $("#form-session");
+  let editing = null;
+  // Sửa buổi cũ vẫn giữ đơn giá lúc ghi.
+  const pricing = () => ({ mode: editing.mode, rate: Number(editing.rate) });
+  function preview() {
+    const { minutes, extra } = fSession.elements;
+    $("#preview").textContent = vnd.format(Calc.amount({ ...pricing(), minutes: Number(minutes.value), extra: Number(extra.value) }));
+  }
+  function openSession(s) {
+    editing = s;
+    fSession.reset();
+    const f = fSession.elements;
+    for (const k of ["id", "date", "minutes", "note", "extra"]) f[k].value = s[k];
+    f.paid.checked = s.paid;
+    preview();
+    $("#dlg-session").showModal();
+  }
+  fSession.addEventListener("input", preview);
+
+  // ----- Ghi nhanh một buổi trong lớp đang mở -----
+  const fQuick = $("#form-quick");
+  const resetQuick = () => {
+    fQuick.reset();
+    fQuick.elements.date.value = month === ym(new Date()) ? today() : `${month}-01`;
+  };
+  fQuick.addEventListener("submit", guard(async (e) => {
+    e.preventDefault();
+    const cls = student(currentId());
+    const date = fQuick.elements.date.value;
+    const button = fQuick.querySelector("button");
+    button.disabled = true;
+    try {
+      const inMonth = await Store.sessions(date, `${shiftMonth(date.slice(0, 7), 1)}-01`);
+      if (inMonth.some((s) => s.student_id === cls.id && s.date === date) &&
+          !(await ask("Lớp này đã có buổi trong ngày đó. Vẫn ghi thêm?"))) return;
+      await Store.save("sessions", {
+        student_id: cls.id, date, minutes: cls.minutes, mode: cls.mode, rate: Number(cls.rate),
+        extra: 0, note: fQuick.elements.note.value.trim(), paid: false,
+      });
+      month = date.slice(0, 7);
+      await reload();
+      fQuick.elements.note.value = "";
+      toast("Đã ghi buổi dạy");
+    } finally { button.disabled = false; }
+  }));
+
+  // ----- Chi tiêu -----
+  const fSpend = $("#form-spend");
+  const nowTime = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const resetSpend = () => {
+    const f = fSpend.elements;
+    f.date.value = month === ym(new Date()) ? today() : `${month}-01`;
+    f.time.value = nowTime();
+  };
+  const expenseRow = (f) => {
+    const row = { date: f.date.value, time: f.time.value.slice(0, 5), amount: Math.round(Number(f.amount.value)), note: f.note.value.trim(), method: f.method.value.trim() };
+    if (!row.note || !row.method) throw new Error("Hãy ghi nội dung chi và hình thức trả.");
+    if (!(row.amount > 0)) throw new Error("Số tiền phải lớn hơn 0.");
+    return row;
+  };
+  fSpend.addEventListener("submit", guard(async (e) => {
+    e.preventDefault();
+    const button = fSpend.querySelector("button");
+    button.disabled = true;
+    try {
+      const row = expenseRow(fSpend.elements);
+      await Store.save("expenses", row);
+      month = row.date.slice(0, 7);
+      await reload();
+      // Giữ hình thức trả để ghi khoản tiếp theo nhanh hơn
+      fSpend.elements.amount.value = fSpend.elements.note.value = "";
+      fSpend.elements.time.value = nowTime();
+      toast("Đã ghi khoản chi");
+    } finally { button.disabled = false; }
+  }));
+  const fExpense = $("#form-expense");
+  function openExpense(x) {
+    for (const k of ["id", "date", "amount", "note", "method"]) fExpense.elements[k].value = x[k];
+    fExpense.elements.time.value = x.time.slice(0, 5);
+    $("#dlg-expense").showModal();
+  }
+
+  function bindForm(form, table, toRow) {
+    const dialog = form.closest("dialog");
+    form.addEventListener("submit", guard(async (e) => {
+      e.preventDefault();
+      const button = e.submitter;
+      if (button) button.disabled = true;
+      try {
+        const row = toRow(form.elements);
+        if (form.elements.id.value) row.id = form.elements.id.value;
+        await Store.save(table, row);
+        dialog.close();
+        if (row.date) month = row.date.slice(0, 7);
+        await reload();
+        toast("Đã lưu");
+      } finally { if (button) button.disabled = false; }
+    }));
+    form.querySelector("[data-close]").onclick = () => dialog.close();
+    form.querySelector("[data-delete]").onclick = guard(async () => {
+      if (!(await ask("Xóa mục này? Không thể hoàn tác."))) return;
+      try { await Store.remove(table, form.elements.id.value); }
+      finally { dialog.close(); }
+      if (table === "students") location.hash = "day-hoc";
+      await reload();
+    });
+  }
+  bindForm(fStudent, "students", (f) => {
+    const name = f.name.value.trim();
+    if (!name) throw new Error("Tên lớp không được để trống.");
+    return { name, subject: f.subject.value.trim(), mode: f.mode.value, rate: Math.round(Number(f.rate.value)), minutes: Number(f.minutes.value), active: f.active.checked };
+  });
+  bindForm(fSession, "sessions", (f) => {
+    const row = {
+      student_id: editing.student_id, date: f.date.value, minutes: Number(f.minutes.value),
+      ...pricing(), extra: Math.round(Number(f.extra.value)), note: f.note.value.trim(), paid: f.paid.checked,
+    };
+    if (Calc.amount(row) < 0) throw new Error("Khấu trừ không được lớn hơn tiền buổi dạy.");
+    return row;
+  });
+
+  bindForm(fExpense, "expenses", expenseRow);
+
+  // ----- CSV -----
+  function exportCsv() {
+    if (spendingTab()) {
+      if (!expenses.length) return toast("Tháng này chưa có dữ liệu.");
+      return download(`chi-tieu-${month}.csv`, [["Ngày", "Giờ", "Nội dung", "Trả bằng", "Số tiền"],
+        ...[...expenses].reverse().map((x) => [x.date, x.time.slice(0, 5), x.note, x.method, Number(x.amount)])]);
+    }
+    const id = currentId();
+    const data = id ? sessionsOf(id) : sessions;
+    if (!data.length) return toast("Tháng này chưa có dữ liệu.");
+    const rows = [["Ngày", "Lớp", "Số phút", "Cách tính", "Đơn giá", "Phụ cấp/khấu trừ", "Thành tiền", "Trạng thái", "Nội dung dạy"],
+      ...[...data].reverse().map((s) => [s.date, student(s.student_id)?.name, s.minutes, s.mode === "hour" ? "Theo giờ" : "Theo buổi",
+        Number(s.rate), Number(s.extra), Number(s.amount), s.paid ? "Đã nhận" : "Chưa nhận", s.note])];
+    download(`luong-gia-su-${month}.csv`, rows);
+  }
+
+  function download(filename, rows) {
+    // Chặn CSV/formula injection khi mở bằng Excel
+    const cell = (v) => {
+      let t = String(v ?? "");
+      if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+      return `"${t.replace(/"/g, '""')}"`;
+    };
+    const blob = new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  async function loadSample() {
+    if ((await Store.students()).length || expenses.length) return toast("Đã có dữ liệu, không nạp thêm.");
+    await Store.save("students", { name: "Lớp A (minh họa)", subject: "Toán 9", mode: "session", rate: 200000, minutes: 90, active: true });
+    await Store.save("students", { name: "Lớp B (minh họa)", subject: "Tiếng Anh 7", mode: "session", rate: 180000, minutes: 90, active: true });
+    const list = await Store.students();
+    const days = [2, 5, 9, 12, 16, 19];
+    for (const [i, day] of days.entries()) {
+      const st = list[i % 2];
+      await Store.save("sessions", { student_id: st.id, date: `${month}-${pad(day)}`, minutes: st.minutes, mode: st.mode, rate: st.rate, extra: 0, note: "", paid: i < 3 });
+    }
+    for (const [day, time, amount, note, method] of [[3, "07:15", 30000, "Ăn sáng (minh họa)", "Tiền mặt"], [3, "12:05", 45000, "Ăn trưa (minh họa)", "Ví điện tử"], [10, "18:40", 70000, "Đổ xăng (minh họa)", "Chuyển khoản"]])
+      await Store.save("expenses", { date: `${month}-${pad(day)}`, time, amount, note, method });
+    await reload();
+  }
+
+  // ----- Sự kiện -----
+  const go = guard(async (value) => { if (!value) return; month = value; await reload(); });
+  $("#prev").onclick = () => go(shiftMonth(month, -1));
+  $("#next").onclick = () => go(shiftMonth(month, 1));
+  $("#month").onchange = (e) => go(e.target.value);
+  for (const sel of ["#prev", "#next", "#month"]) $(sel).addEventListener(sel === "#month" ? "change" : "click", () => setTimeout(() => { resetQuick(); resetSpend(); }));
+  window.addEventListener("hashchange", () => { resetQuick(); resetSpend(); render(); window.scrollTo(0, 0); });
+  $("#btn-setup").onclick = () => openStudent(student(currentId()));
+  $("#btn-student").onclick = () => openStudent();
+  $("#btn-csv").onclick = exportCsv;
+  $("#btn-sample").onclick = guard(loadSample);
+  $("#app").addEventListener("click", guard(async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const { editSession, editExpense, paid } = b.dataset;
+    if (editExpense) openExpense(expenses.find((x) => x.id === editExpense));
+    else if (editSession) openSession(sessions.find((s) => s.id === editSession));
+    else if (paid) { const s = sessions.find((x) => x.id === paid); await Store.setPaid([s.id], !s.paid); await reload(); }
+    else if (b.id === "btn-collect") {
+      if (!(await ask("Đánh dấu đã nhận tiền tất cả buổi của lớp trong tháng này?"))) return;
+      await Store.setPaid(sessionsOf(currentId()).filter((s) => !s.paid).map((s) => s.id), true);
+      await reload();
+    }
+  }));
+
+  // ----- Khởi động -----
+  const showLogin = (message = "") => { $("#app").hidden = true; $("#login").hidden = false; $("#login-error").textContent = message; };
+  resetQuick();
+  resetSpend();
+  guard(async () => {
+    if (Store.demo) {
+      $("#app").hidden = false; $("#demo-banner").hidden = false; $("#btn-logout").hidden = true;
+      return reload();
+    }
+    $("#btn-login").onclick = guard(() => Store.login());
+    $("#btn-logout").onclick = guard(async () => { await Store.logout(); location.reload(); });
+    try {
+      const user = await Store.user();
+      if (!user) return showLogin();
+      if (!(await Store.isOwner())) {
+        await Store.logout();
+        return showLogin("Tài khoản GitHub này không có quyền truy cập.");
+      }
+      $("#user-name").textContent = user.user_metadata?.user_name ?? "";
+      $("#app").hidden = false;
+      await reload();
+    } catch (e) { showLogin(e.message); }
+  })();
+})();
