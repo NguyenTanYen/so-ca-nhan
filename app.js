@@ -275,6 +275,7 @@
       <dl>
         <div><dt>Lớp</dt><dd>${esc(cls.name)}</dd></div>
         ${userName ? `<div><dt>Giáo viên</dt><dd>${esc(userName)}</dd></div>` : ""}
+        <div><dt>Tổng số buổi</dt><dd>${list.length}</dd></div>
       </dl>
       <ol class="cards${list.length > 8 ? " two" : ""}" style="--shot:${shotHeight(list.length)}px">${list.map((s, i) => {
         const images = shots.filter((p) => p.session_id === s.id).slice(0, 4);
@@ -288,7 +289,6 @@
           </div>
         </li>`;
       }).join("")}</ol>
-      <p class="count">Tổng số buổi: <b>${list.length}</b></p>
       ${fee ? `<div class="totals"><p>Tổng học phí: <b>${vnd.format(total)}</b></p><p>Đã đóng: <b>${vnd.format(total - due)}</b></p><p>Còn lại: <b>${vnd.format(due)}</b></p></div>` : ""}
       ${message ? `<p class="message">${esc(message)}</p>` : ""}`;
   }
