@@ -11,7 +11,7 @@ Mở `index.html`. Khi `config.js` còn trống, web chạy chế độ xem th�
 3. Lương tính theo đợt (không theo tháng): khi nhận tiền, bấm “Đã nhận lương” để chốt đợt; buổi sau tính sang đợt mới.
    Ảnh minh chứng: chọn khi ghi buổi hoặc bấm “Sửa” ở buổi đã ghi (tối đa 4 ảnh, tự nén).
    Gửi phụ huynh: mở lớp, bấm “Phiếu gửi phụ huynh”, rồi “In / Lưu PDF”.
-4. Tab **Chi tiêu**: nhập ngày, giờ, số tiền, nội dung và hình thức trả.
+4. Tab **Chi tiêu**: nhập ngày, giờ, số tiền, nội dung và hình thức trả; có thể chụp hoặc chọn ảnh hóa đơn.
 
 ## Đưa lên mạng
 1. GitHub Pages: Settings > Pages > Deploy from a branch > `main` / `(root)`.
@@ -33,4 +33,4 @@ Mở `index.html`. Khi `config.js` còn trống, web chạy chế độ xem th�
 - Trang và mã nguồn là công khai; dữ liệu được RLS bảo vệ.
 - Nên xuất CSV định kỳ để sao lưu (CSV không chứa ảnh).
 - Nếu database đã tạo từ trước, chạy phần `session_photos` ở cuối `database.sql` (nếu chưa có) và lệnh
-  `alter table public.sessions add column paid_at timestamptz;`
+  `alter table public.sessions add column paid_at timestamptz;`, và phần `expense_photos`.

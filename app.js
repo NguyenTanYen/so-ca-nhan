@@ -9,7 +9,7 @@
   const sum = (list, key) => list.reduce((t, x) => t + Number(x[key]), 0);
   const hours = (min) => (min / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
-  let students = [], sessions = [], expenses = [], photoIndex = [], userName = "", month = ym(new Date()), ticket = 0;
+  let students = [], sessions = [], expenses = [], photoIndex = [], receipts = [], userName = "", month = ym(new Date()), ticket = 0;
   const student = (id) => students.find((s) => s.id === id);
 
   function toast(message) {
@@ -33,9 +33,9 @@
   async function reload() {
     const mine = ++ticket; // bỏ kết quả cũ khi đổi tháng liên tục
     const range = [`${month}-01`, `${shiftMonth(month, 1)}-01`];
-    const [st, ss, ex, pi] = await Promise.all([Store.students(), Store.sessions(), Store.expenses(...range), Store.photoIndex()]);
+    const [st, ss, ex, pi, rc] = await Promise.all([Store.students(), Store.sessions(), Store.expenses(...range), Store.photoIndex("sessions"), Store.photoIndex("expenses")]);
     if (mine !== ticket) return;
-    students = st; sessions = ss; expenses = ex; photoIndex = pi;
+    students = st; sessions = ss; expenses = ex; photoIndex = pi; receipts = rc;
     render();
   }
 
@@ -100,7 +100,7 @@
       <ul class="list">${list.map((x) => `
         <li class="item">
           <span class="time">${esc(x.time.slice(0, 5))}</span>
-          <div class="info">${esc(x.note)}<small>Trả bằng: ${esc(x.method)}</small></div>
+          <div class="info">${esc(x.note)}<small>Trả bằng: ${esc(x.method)}${receipts.some((p) => p.expense_id === x.id) ? ` · ${receipts.filter((p) => p.expense_id === x.id).length} ảnh` : ""}</small></div>
           <span class="money">${vnd.format(x.amount)}</span>
           <button class="btn tiny ghost" data-edit-expense="${esc(x.id)}">Sửa</button>
         </li>`).join("")}</ul>`).join("") : `<p class="empty">Tháng này chưa có khoản chi nào.</p>`;
@@ -148,7 +148,7 @@
   const toDate = (date) => new Date(`${date}T00:00:00`);
   const dayText = (date) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
   const fullDate = (date) => toDate(date).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
-  const rangeText = (items) => `${dayText(items[items.length - 1].date)} – ${dayText(items[0].date)}`; // items: mới nhất trước
+  const rangeText = (items) => spanText(items.map((s) => s.date));
 
   const spanText = (dates) => {
     const sorted = [...dates].sort();
@@ -211,49 +211,94 @@
     for (const k of ["id", "date", "minutes", "note", "extra"]) f[k].value = s[k];
     f.paid.checked = s.paid;
     preview();
-    $("#photos").innerHTML = "";
     $("#dlg-session").showModal();
-    guard(showPhotos)();
+    openSessionPhotos(s.id);
   }
   fSession.addEventListener("input", preview);
 
-  // ----- Ảnh minh chứng -----
+  // ----- Ảnh minh chứng (buổi dạy và khoản chi) -----
   const MAX_PHOTOS = 4;
-  async function showPhotos() {
-    const id = editing.id;
-    const list = await Store.photos([id]);
-    if (editing.id !== id) return;
-    $("#photos").innerHTML = list.map((p) => `
-      <figure>
-        <button type="button" data-view-photo><img src="${esc(p.data)}" alt="Ảnh minh chứng"></button>
-        <button type="button" class="remove" data-remove-photo="${esc(p.id)}" aria-label="Xóa ảnh">×</button>
-      </figure>`).join("") || '<span class="muted">Chưa có ảnh.</span>';
+  const PHOTO_KEY = { sessions: "session_id", expenses: "expense_id" };
+
+  // Khung chọn ảnh: ảnh đang có, nút chụp bằng camera và nút chọn từ máy.
+  function photoField(id, title) {
+    const root = $(id);
+    root.innerHTML = `<span class="field-title">${title}</span><div class="thumbs"></div>
+      <div class="picker-buttons">
+        <label class="btn file-btn">Chụp ảnh<input type="file" accept="image/*" capture="environment"></label>
+        <label class="btn file-btn">Chọn ảnh<input type="file" accept="image/*" multiple></label>
+      </div>`;
+    return { root, box: root.querySelector(".thumbs") };
   }
-  async function addPhotos(sessionId, files) {
-    const room = MAX_PHOTOS - (await Store.photoIndex([sessionId])).length;
-    for (const file of [...files].slice(0, Math.max(room, 0)))
-      await Store.save("session_photos", { session_id: sessionId, data: await Photo.compress(file) });
-    if (files.length > room) toast(`Mỗi buổi tối đa ${MAX_PHOTOS} ảnh.`);
-  }
-  $("#photo-add").onchange = guard(async (e) => {
-    const input = e.target;
-    if (!input.files.length) return;
-    input.disabled = true;
-    try { await addPhotos(editing.id, input.files); await showPhotos(); await reload(); }
-    finally { input.value = ""; input.disabled = false; }
-  });
-  $("#photos").addEventListener("click", guard(async (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    if (b.dataset.removePhoto) {
-      if (!(await ask("Xóa ảnh này? Không thể hoàn tác."))) return;
-      await Store.remove("session_photos", b.dataset.removePhoto);
-      await showPhotos(); await reload();
-    } else {
+  const thumbs = (items) => items.map((p) => `
+    <figure>
+      <button type="button" data-view-photo><img src="${esc(p.data)}" alt="Ảnh minh chứng"></button>
+      <button type="button" class="remove" data-remove-photo="${esc(p.id)}" aria-label="Xóa ảnh">×</button>
+    </figure>`).join("");
+  function bindField({ root }, onFiles, onRemove) {
+    root.addEventListener("change", guard(async (e) => {
+      const input = e.target;
+      const files = [...input.files];
+      input.value = "";
+      if (files.length) await onFiles(files);
+    }));
+    root.addEventListener("click", guard(async (e) => {
+      const b = e.target.closest("button[data-view-photo], button[data-remove-photo]");
+      if (!b) return;
+      if (b.dataset.removePhoto) return onRemove(b.dataset.removePhoto);
       $("#photo-full").src = b.querySelector("img").src;
       $("#dlg-photo").showModal();
+    }));
+  }
+  const tooMany = () => toast(`Tối đa ${MAX_PHOTOS} ảnh.`);
+
+  // Form ghi nhanh: ảnh nằm chờ trên máy, lưu cùng lúc bấm ghi.
+  function pendingPhotos(id) {
+    const field = photoField(id, "Ảnh minh chứng (không bắt buộc)");
+    let items = [], count = 0, queue = Promise.resolve();
+    const draw = () => { field.box.innerHTML = thumbs(items); };
+    bindField(field, (files) => (queue = queue.then(async () => {
+      for (const file of files) {
+        if (items.length >= MAX_PHOTOS) return tooMany();
+        items.push({ id: String(++count), data: await Photo.compress(file) });
+        draw();
+      }
+    }).catch((e) => toast(e.message))), (removeId) => { items = items.filter((p) => p.id !== removeId); draw(); });
+    return {
+      async take() { await queue; return items.map((p) => p.data); },
+      clear() { items = []; draw(); },
+    };
+  }
+  async function addPhotos(kind, ownerId, list) {
+    for (const data of list) await Store.save(`${PHOTO_KEY[kind].slice(0, -3)}_photos`, { [PHOTO_KEY[kind]]: ownerId, data });
+  }
+
+  // Hộp thoại sửa: ảnh được lưu và xóa ngay.
+  function savedPhotos(id, kind) {
+    const field = photoField(id, `Ảnh minh chứng (tối đa ${MAX_PHOTOS}, lưu ngay khi chọn)`);
+    let owner = null;
+    async function show() {
+      const mine = owner;
+      const list = await Store.photos(kind, [mine]);
+      if (owner === mine) field.box.innerHTML = thumbs(list) || '<span class="muted">Chưa có ảnh.</span>';
     }
-  }));
+    bindField(field, async (files) => {
+      const mine = owner;
+      const room = MAX_PHOTOS - (await Store.photoIndex(kind, [mine])).length;
+      if (files.length > room) tooMany();
+      for (const file of files.slice(0, Math.max(room, 0))) await addPhotos(kind, mine, [await Photo.compress(file)]);
+      await show(); await reload();
+    }, async (removeId) => {
+      if (!(await ask("Xóa ảnh này? Không thể hoàn tác."))) return;
+      await Store.remove(`${PHOTO_KEY[kind].slice(0, -3)}_photos`, removeId);
+      await show(); await reload();
+    });
+    return (ownerId) => { owner = ownerId; field.box.innerHTML = ""; guard(show)(); };
+  }
+  const sessionPending = pendingPhotos("#pick-session");
+  const expensePending = pendingPhotos("#pick-expense");
+  const openSessionPhotos = savedPhotos("#edit-session-photos", "sessions");
+  const openExpensePhotos = savedPhotos("#edit-expense-photos", "expenses");
 
   // ----- Phiếu buổi dạy gửi phụ huynh -----
   let report = null, pageTitle = document.title;
@@ -299,7 +344,7 @@
     const items = key === null ? mine.filter((s) => !s.paid) : mine.filter((s) => s.paid && (s.paid_at || "") === key);
     const list = [...items].reverse();
     if (!list.length) return toast("Đợt này chưa có buổi nào. Xem phiếu đợt cũ ở mục “Các đợt đã nhận”.");
-    const shots = await Store.photos(list.map((s) => s.id));
+    const shots = await Store.photos("sessions", list.map((s) => s.id));
     report = { cls, list, shots };
     $("#report-message").value = "";
     drawReport();
@@ -330,19 +375,20 @@
     e.preventDefault();
     const cls = student(currentId());
     const date = fQuick.elements.date.value;
-    const button = fQuick.querySelector("button");
+    const button = fQuick.querySelector("button.primary");
     button.disabled = true;
     try {
       if (sessions.some((s) => s.student_id === cls.id && s.date === date) &&
           !(await ask("Lớp này đã có buổi trong ngày đó. Vẫn ghi thêm?"))) return;
+      const photos = await sessionPending.take();
       const sessionId = await Store.save("sessions", {
         student_id: cls.id, date, minutes: cls.minutes, mode: cls.mode, rate: Number(cls.rate),
         extra: 0, note: fQuick.elements.note.value.trim(), paid: false,
       });
-      const files = [...fQuick.elements.photos.files];
-      fQuick.elements.note.value = fQuick.elements.photos.value = "";
+      fQuick.elements.note.value = "";
+      sessionPending.clear();
       let photoError = "";
-      try { await addPhotos(sessionId, files); }
+      try { await addPhotos("sessions", sessionId, photos); }
       catch (err) { photoError = err.message; } // buổi dạy đã lưu, chỉ ảnh bị lỗi
       await reload();
       toast(photoError ? `Đã ghi buổi, nhưng chưa lưu được ảnh: ${photoError}` : "Đã ghi buổi dạy");
@@ -365,17 +411,22 @@
   };
   fSpend.addEventListener("submit", guard(async (e) => {
     e.preventDefault();
-    const button = fSpend.querySelector("button");
+    const button = fSpend.querySelector("button.primary");
     button.disabled = true;
     try {
       const row = expenseRow(fSpend.elements);
-      await Store.save("expenses", row);
+      const photos = await expensePending.take();
+      const expenseId = await Store.save("expenses", row);
+      expensePending.clear();
+      let photoError = "";
+      try { await addPhotos("expenses", expenseId, photos); }
+      catch (err) { photoError = err.message; } // khoản chi đã lưu, chỉ ảnh bị lỗi
       month = row.date.slice(0, 7);
       await reload();
       // Giữ hình thức trả để ghi khoản tiếp theo nhanh hơn
       fSpend.elements.amount.value = fSpend.elements.note.value = "";
       fSpend.elements.time.value = nowTime();
-      toast("Đã ghi khoản chi");
+      toast(photoError ? `Đã ghi khoản chi, nhưng chưa lưu được ảnh: ${photoError}` : "Đã ghi khoản chi");
     } finally { button.disabled = false; }
   }));
   const fExpense = $("#form-expense");
@@ -383,6 +434,7 @@
     for (const k of ["id", "date", "amount", "note", "method"]) fExpense.elements[k].value = x[k];
     fExpense.elements.time.value = x.time.slice(0, 5);
     $("#dlg-expense").showModal();
+    openExpensePhotos(x.id);
   }
 
   function bindForm(form, table, toRow) {
@@ -477,7 +529,7 @@
   $("#next").onclick = () => go(shiftMonth(month, 1));
   $("#month").onchange = (e) => go(e.target.value);
   for (const sel of ["#prev", "#next", "#month"]) $(sel).addEventListener(sel === "#month" ? "change" : "click", () => setTimeout(() => { resetQuick(); resetSpend(); }));
-  window.addEventListener("hashchange", () => { resetQuick(); resetSpend(); render(); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", () => { sessionPending.clear(); expensePending.clear(); resetQuick(); resetSpend(); render(); window.scrollTo(0, 0); });
   $("#btn-setup").onclick = () => openStudent(student(currentId()));
   $("#btn-student").onclick = () => openStudent();
   $("#btn-csv").onclick = exportCsv;

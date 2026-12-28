@@ -4,9 +4,12 @@
   const demo = !cfg.NEON_AUTH_URL || !cfg.NEON_DATA_API_URL;
   const byDate = (a, b) => b.date.localeCompare(a.date);
 
+  // Bảng ảnh và khóa ngoại tương ứng của buổi dạy và khoản chi.
+  const PHOTO = { sessions: ["session_photos", "session_id"], expenses: ["expense_photos", "expense_id"] };
+
   function demoStore() {
     const KEY = "tutor-pay-demo";
-    let memory = { students: [], sessions: [], expenses: [], session_photos: [] };
+    let memory = { students: [], sessions: [], expenses: [], session_photos: [], expense_photos: [] };
     try { memory = { ...memory, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
     const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch {} };
     const withAmount = (s) => ({ ...s, amount: Calc.amount(s) });
@@ -32,10 +35,17 @@
           throw new Error("Lớp đã có buổi dạy. Hãy bỏ chọn “Lớp đang dạy” thay vì xóa.");
         memory[table] = memory[table].filter((x) => x.id !== id);
         if (table === "sessions") memory.session_photos = memory.session_photos.filter((p) => p.session_id !== id);
+        if (table === "expenses") memory.expense_photos = memory.expense_photos.filter((p) => p.expense_id !== id);
         persist();
       },
-      async photoIndex(ids) { return memory.session_photos.filter((p) => !ids || ids.includes(p.session_id)).map(({ id, session_id }) => ({ id, session_id })); },
-      async photos(ids) { return memory.session_photos.filter((p) => ids.includes(p.session_id)); },
+      async photoIndex(kind, ids) {
+        const [table, key] = PHOTO[kind];
+        return memory[table].filter((p) => !ids || ids.includes(p[key])).map((p) => ({ id: p.id, [key]: p[key] }));
+      },
+      async photos(kind, ids) {
+        const [table, key] = PHOTO[kind];
+        return memory[table].filter((p) => ids.includes(p[key]));
+      },
       async setPaid(ids, paid) {
         const paid_at = paid ? new Date().toISOString() : null;
         memory.sessions.forEach((s) => { if (ids.includes(s.id)) Object.assign(s, { paid, paid_at }); });
@@ -82,12 +92,14 @@
         check(await db.from(table).update(row).eq("id", id));
         return id;
       },
-      async photoIndex(ids) {
-        if (ids) return ids.length ? check(await db.from("session_photos").select("id,session_id").in("session_id", ids)) : [];
-        return all(() => db.from("session_photos").select("id,session_id").order("id"));
+      async photoIndex(kind, ids) {
+        const [table, key] = PHOTO[kind];
+        if (ids) return ids.length ? check(await db.from(table).select(`id,${key}`).in(key, ids)) : [];
+        return all(() => db.from(table).select(`id,${key}`).order("id"));
       },
-      async photos(ids) {
-        return ids.length ? check(await db.from("session_photos").select("id,session_id,data").in("session_id", ids).order("created_at")) : [];
+      async photos(kind, ids) {
+        const [table, key] = PHOTO[kind];
+        return ids.length ? check(await db.from(table).select(`id,${key},data`).in(key, ids).order("created_at")) : [];
       },
       async remove(table, id) { check(await db.from(table).delete().eq("id", id)); },
       async setPaid(ids, paid) { check(await db.from("sessions").update({ paid, paid_at: paid ? new Date().toISOString() : null }).in("id", ids)); },

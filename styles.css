@@ -139,7 +139,7 @@ summary { cursor:pointer; color:var(--primary); font-weight:600; font-size:.88re
 .thumbs figure > button:first-child { padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; display:block; background:none; }
 .thumbs img { width:76px; height:76px; object-fit:cover; display:block; }
 .thumbs .remove { position:absolute; top:-6px; right:-6px; width:26px; height:26px; border-radius:99px; border:0; background:var(--danger); color:#fff; cursor:pointer; }
-dialog .file-btn { display:inline-flex; align-items:center; width:fit-content; margin:0; position:relative; }
+label.file-btn, dialog label.file-btn { display:inline-flex; align-items:center; justify-content:center; margin:0; position:relative; font-size:.9rem; }
 .file-btn input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 #dlg-photo { width:min(900px,94vw); }
 #photo-full { display:block; max-width:100%; max-height:70dvh; margin:auto; }
@@ -208,3 +208,12 @@ textarea { display:block; width:100%; margin-top:4px; font:inherit; font-weight:
   .sheet .cards.two { grid-template-columns:minmax(0,1fr); }
   .sheet .shot { width:128px; height:96px; }
 }
+.picker { flex-basis:100%; }
+dialog .picker { margin:10px 0; }
+.picker .field-title { margin-top:0; }
+.picker .thumbs:empty { display:none; }
+.picker .thumbs { padding-top:6px; }
+.picker-buttons { display:flex; gap:8px; flex-wrap:wrap; }
+.picker-buttons .file-btn { flex:1; max-width:180px; }
+.file-btn:focus-within { outline:2px solid var(--primary); outline-offset:2px; }
+.quick .file-btn input { display:block; margin:0; }

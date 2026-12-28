@@ -87,3 +87,17 @@ revoke all on public.session_photos from anonymous;
 grant select, insert, update, delete on public.session_photos to authenticated;
 create policy owner_only on public.session_photos for all to authenticated
   using (public.is_owner()) with check (public.is_owner());
+
+-- Ảnh minh chứng của khoản chi.
+create table public.expense_photos (
+  id         uuid primary key default gen_random_uuid(),
+  expense_id uuid not null references public.expenses(id) on delete cascade,
+  data       text not null check (data like 'data:image/jpeg;base64,%' and length(data) <= 400000),
+  created_at timestamptz not null default now()
+);
+create index expense_photos_expense_idx on public.expense_photos (expense_id);
+alter table public.expense_photos enable row level security;
+revoke all on public.expense_photos from anonymous;
+grant select, insert, update, delete on public.expense_photos to authenticated;
+create policy owner_only on public.expense_photos for all to authenticated
+  using (public.is_owner()) with check (public.is_owner());
