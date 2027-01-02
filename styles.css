@@ -221,3 +221,12 @@ dialog .picker { margin:10px 0; }
 /* Màn hình chờ trong lúc đăng nhập và tải dữ liệu */
 .loading { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
 .loading[hidden] { display: none; }
+
+/* Tab Sức khỏe */
+.chart { display:block; width:100%; max-height:120px; margin-top:12px; color:var(--primary); }
+#health .banner { margin-top:10px; }
+#health .quick .check { display:flex; gap:8px; align-items:center; }
+#health .quick .check input { width:20px; height:20px; min-height:0; margin:0; }
+#health .quick label select { display:block; margin-top:4px; font-weight:400; }
+@media (max-width:640px) { .tabs a { padding:12px 4px; font-size:.9rem; } }
+#health-error:empty { display:none; }

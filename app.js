@@ -30,7 +30,7 @@
     input.setSelectionRange(pos, pos);
   }, true);
 
-  let students = [], sessions = [], expenses = [], photoIndex = [], receipts = [], userName = "", month = ym(new Date()), ticket = 0;
+  let health = [], healthError = "", students = [], sessions = [], expenses = [], photoIndex = [], receipts = [], userName = "", month = ym(new Date()), ticket = 0;
   const student = (id) => students.find((s) => s.id === id);
 
   function toast(message) {
@@ -55,8 +55,10 @@
     const mine = ++ticket; // bỏ kết quả cũ khi đổi tháng liên tục
     const range = [`${month}-01`, `${shiftMonth(month, 1)}-01`];
     const [st, ss, ex, pi, rc] = await Promise.all([Store.students(), Store.sessions(), Store.expenses(...range), Store.photoIndex("sessions"), Store.photoIndex("expenses")]);
+    // Lỗi ở tab Sức khỏe không được làm hỏng phần lương và chi tiêu.
+    const hl = await Store.health().then((rows) => { healthError = ""; return rows; }, (e) => { healthError = e.message; return health; });
     if (mine !== ticket) return;
-    students = st; sessions = ss; expenses = ex; photoIndex = pi; receipts = rc;
+    health = hl; students = st; sessions = ss; expenses = ex; photoIndex = pi; receipts = rc;
     render();
   }
 
@@ -68,10 +70,18 @@
   function render() {
     $("#month").value = month;
     const spend = spendingTab();
-    $("#tab-teach").setAttribute("aria-current", spend ? "false" : "page");
+    const healthy = location.hash === "#suc-khoe";
+    $("#tab-teach").setAttribute("aria-current", spend || healthy ? "false" : "page");
+    $("#tab-health").setAttribute("aria-current", healthy ? "page" : "false");
+    $("#health").hidden = !healthy;
+    $(".month-bar").hidden = healthy;
     $("#tab-spend").setAttribute("aria-current", spend ? "page" : "false");
     $("#spending").hidden = !spend;
     for (const sel of ["#prev", "#month", "#next"]) $(sel).hidden = !spend; // dạy học tính theo đợt, không theo tháng
+    if (healthy) {
+      $("#overview").hidden = $("#detail").hidden = $("#class-head").hidden = true;
+      return Health.render(health, healthError);
+    }
     if (spend) {
       $("#overview").hidden = $("#detail").hidden = $("#class-head").hidden = $("#btn-student").hidden = true;
       return renderSpending();
@@ -583,6 +593,7 @@
 
   // ----- Khởi động -----
   const showLogin = (message = "") => { $("#loading").hidden = true; $("#app").hidden = true; $("#login").hidden = false; $("#login-error").textContent = message; };
+  Health.init({ guard, toast, ask, reload, today, esc });
   resetQuick();
   resetSpend();
   guard(async () => {

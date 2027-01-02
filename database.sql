@@ -101,3 +101,18 @@ revoke all on public.expense_photos from anonymous;
 grant select, insert, update, delete on public.expense_photos to authenticated;
 create policy owner_only on public.expense_photos for all to authenticated
   using (public.is_owner()) with check (public.is_owner());
+
+-- Sức khỏe: hồ sơ, cân nặng, món ăn, buổi tập (phân biệt bằng "kind", chi tiết trong "data").
+create table public.health_logs (
+  id         uuid primary key default gen_random_uuid(),
+  date       date not null,
+  kind       text not null check (kind in ('profile','weight','food','workout')),
+  data       jsonb not null default '{}' check (length(data::text) <= 2000),
+  created_at timestamptz not null default now()
+);
+create index health_logs_date_idx on public.health_logs (date);
+alter table public.health_logs enable row level security;
+revoke all on public.health_logs from anonymous;
+grant select, insert, update, delete on public.health_logs to authenticated;
+create policy owner_only on public.health_logs for all to authenticated
+  using (public.is_owner()) with check (public.is_owner());

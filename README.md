@@ -21,6 +21,8 @@ Mở `index.html`. Khi `config.js` còn trống, web chạy chế độ xem th�
 4. SQL Editor: chạy `database.sql`.
 5. Điền Auth URL và Data API URL vào `config.js`.
 
+Tab Sức khỏe: nếu database đã có từ trước, chạy đoạn `health_logs` ở cuối `database.sql`.
+
 ### Vercel (giữ đăng nhập trên iPhone)
 Import repo vào Vercel (preset Other, không cần build) và thêm địa chỉ `https://<tên>.vercel.app` vào trusted domains.
 `api/auth.mjs` chuyển tiếp đăng nhập sang Neon Auth để cookie phiên thuộc cùng tên miền. Địa chỉ Neon Auth nằm ở `config.js` và `api/auth.mjs`, đổi thì sửa cả hai.

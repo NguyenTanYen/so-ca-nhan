@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="icon" href="icon.png">
   <meta name="apple-mobile-web-app-title" content="Sổ cá nhân">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <div id="loading" class="loading" role="status">
@@ -44,6 +44,7 @@
       <nav class="tabs" aria-label="Chức năng">
         <a href="#day-hoc" id="tab-teach">Dạy học</a>
         <a href="#chi-tieu" id="tab-spend">Chi tiêu</a>
+        <a href="#suc-khoe" id="tab-health">Sức khỏe</a>
       </nav>
 
       <div class="month-bar">
@@ -89,6 +90,46 @@
         <section class="card">
           <h2>Các khoản chi trong tháng</h2>
           <div id="expenses"></div>
+        </section>
+      </div>
+
+      <div id="health" class="detail" hidden>
+        <p id="health-error" class="error" role="alert"></p>
+        <p id="health-note" class="muted"></p>
+        <section class="card"><h2>Lịch tập 7 ngày</h2><div id="plan"></div></section>
+        <section class="card">
+          <h2>Cân nặng</h2>
+          <form id="form-weight" class="quick">
+            <label>Ngày cân<input name="date" type="date" required></label>
+            <label>Cân nặng (kg)<input name="kg" inputmode="decimal" required></label>
+            <button class="btn primary">Ghi cân nặng</button>
+          </form>
+          <div id="weights"></div>
+        </section>
+        <section class="card">
+          <h2>Ăn uống trong ngày</h2>
+          <form id="form-food" class="quick">
+            <label>Ngày<input name="date" type="date" required></label>
+            <label>Món có sẵn (ước lượng)<select name="preset"></select></label>
+            <label class="grow">Tên món<input name="name" required maxlength="100"></label>
+            <label>Calo (kcal)<input name="kcal" inputmode="decimal" required></label>
+            <label>Đạm (g)<input name="protein" inputmode="decimal"></label>
+            <button class="btn primary">Ghi món</button>
+          </form>
+          <div id="meals"></div>
+        </section>
+        <section class="card">
+          <h2>Hồ sơ</h2>
+          <form id="form-profile" class="quick">
+            <label>Giới tính<select name="sex"><option value="m">Nam</option><option value="f">Nữ</option></select></label>
+            <label>Ngày sinh<input name="birth" type="date" required></label>
+            <label>Chiều cao (cm)<input name="height" inputmode="decimal" required></label>
+            <label>Vận động<select name="activity"><option value="1.2">Gần như không</option><option value="1.375" selected>Nhẹ (vài buổi/tuần)</option><option value="1.55">Vừa (hầu như mỗi ngày)</option></select></label>
+            <label>Bắt đầu lịch tập<input name="start" type="date" required></label>
+            <label class="check"><input name="condition" type="checkbox"> Có bệnh nền</label>
+            <label class="check"><input name="myopia" type="checkbox"> Cận từ 5 độ</label>
+            <button class="btn primary">Lưu hồ sơ</button>
+          </form>
         </section>
       </div>
 
@@ -216,11 +257,12 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="vendor/neon.js?v=12"></script>
-  <script src="config.js?v=12"></script>
-  <script src="calc.js?v=12"></script>
-  <script src="photo.js?v=12"></script>
-  <script src="store.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="vendor/neon.js?v=13"></script>
+  <script src="config.js?v=13"></script>
+  <script src="calc.js?v=13"></script>
+  <script src="photo.js?v=13"></script>
+  <script src="store.js?v=13"></script>
+  <script src="health.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

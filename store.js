@@ -9,12 +9,13 @@
 
   function demoStore() {
     const KEY = "tutor-pay-demo";
-    let memory = { students: [], sessions: [], expenses: [], session_photos: [], expense_photos: [] };
+    let memory = { students: [], sessions: [], expenses: [], session_photos: [], expense_photos: [], health_logs: [] };
     try { memory = { ...memory, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
     const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch {} };
     const withAmount = (s) => ({ ...s, amount: Calc.amount(s) });
     return {
       demo: true,
+      async health() { return [...memory.health_logs].sort(byDate); },
       async students() { return [...memory.students].sort((a, b) => a.name.localeCompare(b.name, "vi")); },
       async sessions() { return [...memory.sessions].sort(byDate).map(withAmount); },
       async expenses(from, to) {
@@ -72,6 +73,7 @@
     };
     return {
       demo: false,
+      async health() { return all(() => db.from("health_logs").select("*").order("date", { ascending: false }).order("id")); },
       async user() { return (await db.auth.getSession()).data?.user ?? null; },
       async isOwner() { return check(await db.rpc("is_owner")) === true; },
       async login() {
