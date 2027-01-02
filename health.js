@@ -13,10 +13,32 @@
 
   // Giá trị ước lượng cho một khẩu phần thường gặp: [tên, kcal, gam đạm]
   const FOODS = [
-    ["Cơm trắng, 1 chén", 200, 4], ["Trứng luộc, 1 quả", 75, 6], ["Ức gà, 100 g", 165, 31],
-    ["Cá nạc, 100 g", 120, 22], ["Thịt heo nạc, 100 g", 180, 26], ["Đậu hũ, 100 g", 80, 8],
-    ["Rau luộc, 1 đĩa", 50, 3], ["Chuối, 1 quả", 105, 1], ["Sữa chua không đường, 1 hũ", 60, 4], ["Hạt, 1 nắm nhỏ (30 g)", 180, 5],
+    ["Granola, 40 g", 190, 4],
+    ["Sữa chua không đường, 1 hũ", 65, 4],
+    ["Chuối, 1 quả", 105, 1],
+    ["Táo, 1 quả", 80, 0],
+    ["Hạt, 30 g", 180, 5],
+    ["Sữa tươi không đường, 180 ml", 110, 6],
+    ["Trứng luộc, 1 quả", 75, 6],
+    ["Ức gà, 100 g", 165, 31],
+    ["Cá nạc, 100 g", 120, 22],
+    ["Thịt heo nạc, 100 g", 180, 26],
+    ["Đậu hũ, 100 g", 80, 8],
+    ["Cơm trắng, 1 chén", 200, 4],
+    ["Khoai lang luộc, 150 g", 135, 2],
+    ["Rau luộc, 1 đĩa", 50, 3],
+    ["Canh rau, 1 chén", 50, 2],
+    ["Dầu ăn, 1 muỗng canh", 90, 0],
+    ["Phở bò, 1 tô", 450, 25],
+    ["Bún bò, 1 tô", 550, 28],
+    ["Cơm tấm sườn, 1 dĩa", 650, 28],
+    ["Bánh mì thịt, 1 ổ", 450, 18],
+    ["Mì gói, 1 gói", 350, 7],
+    ["Gà rán, 1 miếng", 300, 18],
+    ["Nước ngọt, 1 lon", 140, 0],
+    ["Trà sữa trân châu, 1 ly", 450, 5],
   ];
+
 
   function numbers(profile, weight, today) {
     if (!profile || !weight) return null;
